@@ -5,7 +5,7 @@ const {
   getCustomerOrderById,
   updateOrderStatus,
 } = require("../controllers/orderController");
-const { requireAuth, requireCustomer, requireFarmer } = require("../middleware/auth");
+const { requireAuth, requireCustomer } = require("../middleware/auth");
 
 const router = express.Router();
 

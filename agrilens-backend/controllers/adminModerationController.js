@@ -1,6 +1,7 @@
 const Produce = require("../models/Produce");
 const AuditLog = require("../models/AuditLog");
 const Admin = require("../models/Admin");
+const FarmerProfile = require("../models/FarmerProfile");
 const { recalculateBadge } = require("../services/badgeService");
 
 /**
@@ -13,12 +14,11 @@ async function getFlaggedListings(req, res) {
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20));
     const skip = (page - 1) * limit;
 
-    const filter = { isFlagged: true, isRemoved: false };
+    const filter = { isFlagged: true, isRemoved: { $ne: true } };
 
     const [total, listings] = await Promise.all([
       Produce.countDocuments(filter),
       Produce.find(filter)
-        .populate("farmerId", "fullName")
         .populate("farmId", "name location")
         .sort({ flaggedAt: -1, createdAt: -1 })
         .skip(skip)
@@ -26,11 +26,17 @@ async function getFlaggedListings(req, res) {
         .lean(),
     ]);
 
+    const farmerIds = [...new Set(listings.map((listing) => listing.farmerId))];
+    const farmers = await FarmerProfile.find({ userId: { $in: farmerIds } })
+      .select("userId fullName").lean();
+    const farmerNames = new Map(farmers.map(({ userId, fullName }) => [userId, fullName]));
+
     res.json({
       data: listings.map((l) => ({
         id: l._id,
         cropType: l.cropType,
         farmerId: l.farmerId,
+        farmerName: farmerNames.get(l.farmerId),
         farm: l.farmId,
         quantity: l.quantity,
         unit: l.unit,
@@ -194,7 +200,8 @@ async function reinstateListing(req, res) {
       listing.isRemoved = false;
       // Revert status to pending or original status logic might be needed here. 
       // Assuming 'pending' is safe.
-      listing.status = "pending"; 
+      listing.status = "pending";
+      listing.verificationStatus = "pending";
       // clear flag if reinstated
       listing.isFlagged = false;
       listing.flagReason = undefined; 

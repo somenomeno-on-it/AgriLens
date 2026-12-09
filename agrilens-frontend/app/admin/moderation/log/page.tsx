@@ -4,8 +4,17 @@ import { useEffect, useState } from "react";
 import { getAdminHeaders, API_BASE } from "@/lib/adminApi";
 import { Card } from "@/components/ui/card";
 
+type ModerationEntry = {
+  id: string;
+  action: "admin_remove_listing" | "admin_reinstate_listing";
+  adminName: string;
+  cropType: string;
+  reason?: string;
+  timestamp: string;
+};
+
 export default function ModerationLog() {
-  const [logs, setLogs] = useState<any[]>([]);
+  const [logs, setLogs] = useState<ModerationEntry[]>([]);
   const [loading, setLoading] = useState(true);
 
   const fetchLogs = async () => {
@@ -32,7 +41,7 @@ export default function ModerationLog() {
       <h1 className="agri-page-title">Moderation Log</h1>
       <p className="agri-page-subtitle">History of removals and reinstatements.</p>
 
-      <Card className="agri-card overflow-hidden">
+      <Card className="agri-card overflow-x-auto">
         <table className="agri-table text-sm">
           <thead>
             <tr>

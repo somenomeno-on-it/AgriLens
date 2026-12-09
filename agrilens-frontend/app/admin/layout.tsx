@@ -29,13 +29,16 @@ const navItems = [
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const activeHref = navItems
+    .filter(({ href }) => pathname === href || pathname.startsWith(`${href}/`))
+    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 
   return (
     <AdminRoute>
-      <div className="agri-admin-shell flex min-h-screen">
+      <div className="agri-admin-shell">
         {/* ── Sidebar ── */}
-        <aside className="agri-admin-sidebar w-64 shrink-0 flex flex-col">
-          <div className="px-6 py-5 border-b border-white/10">
+        <aside className="agri-admin-sidebar">
+          <div className="agri-portal-brand">
             <span className="text-xs font-semibold uppercase tracking-widest text-emerald-100/80">
               Admin Panel
             </span>
@@ -44,13 +47,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </p>
           </div>
 
-          <nav className="flex-1 px-3 py-4 space-y-0.5">
+          <nav className="agri-portal-nav" aria-label="Admin navigation">
             {navItems.map(({ label, href, icon: Icon }) => {
-              const isActive = pathname === href;
+              const isActive = activeHref === href;
               return (
                 <Link
                   key={href}
                   href={href}
+                  aria-current={isActive ? "page" : undefined}
                   className={`agri-admin-nav-link ${isActive ? "agri-admin-nav-link-active" : ""}`}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
@@ -60,16 +64,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             })}
           </nav>
 
-          <div className="px-6 py-4 border-t border-white/10">
-            <p className="text-xs text-emerald-100/70">AgriLens Admin v1.0</p>
-          </div>
         </aside>
 
         {/* ── Main content ── */}
-        <div className="flex-1 flex flex-col min-w-0">
-          <header className="agri-admin-topbar px-8 py-4 flex items-center justify-between">
+        <div className="min-w-0">
+          <header className="agri-admin-topbar">
             <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
-              {navItems.find((n) => pathname === n.href)?.label ?? "Admin"}
+              {navItems.find((n) => activeHref === n.href)?.label ?? "Admin"}
             </h2>
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-medium text-emerald-700">
@@ -79,9 +80,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <LogoutButton />
             </div>
           </header>
-          <main className="flex-1 p-8">
-            <div className="agri-admin-page">{children}</div>
-          </main>
+          <div className="agri-admin-page">{children}</div>
         </div>
       </div>
     </AdminRoute>

@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { clearAuthSession, getCurrentUserRole } from "@/lib/auth";
+import { clearAuthSession } from "@/lib/auth";
+import { useAuthSession } from "@/hooks/useAuthSession";
 
 /**
  * CustomerRoute — client-side route guard for JWT auth.
@@ -13,11 +14,10 @@ import { clearAuthSession, getCurrentUserRole } from "@/lib/auth";
 export default function CustomerRoute({ children }: { children: React.ReactNode }) {
   const router = useRouter();
 
-  if (typeof window === "undefined") return null; // Prevent hydration mismatch
+  const { ready, user } = useAuthSession();
+  if (!ready) return null;
 
-  const role = getCurrentUserRole();
-
-  if (role !== "customer") {
+  if (user?.role !== "customer") {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-6">
         <Card className="w-full max-w-md p-6 space-y-4">

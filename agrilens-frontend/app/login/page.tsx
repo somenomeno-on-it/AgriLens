@@ -51,9 +51,12 @@ function LoginPageInner() {
 
       saveAuthSession(payload.token, payload.user);
       const nextPath = searchParams.get("next");
-      if (nextPath && nextPath.startsWith("/")) {
-        router.push(nextPath);
-        return;
+      if (nextPath?.startsWith("/") && !/^\/[\/\\]/.test(nextPath)) {
+        const destination = new URL(nextPath, window.location.origin);
+        if (destination?.origin === window.location.origin) {
+          router.push(destination.pathname + destination.search + destination.hash);
+          return;
+        }
       }
       const role = payload?.user?.role;
       if (role === "admin") {

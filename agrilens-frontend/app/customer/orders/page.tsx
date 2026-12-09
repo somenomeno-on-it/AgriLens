@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import CustomerRoute from "@/components/CustomerRoute";
 import OrderStatusCard, { CustomerOrder } from "@/components/OrderStatusCard";
@@ -122,13 +123,13 @@ function CustomerOrdersInner() {
             <div style={{ fontSize: "0.85rem", color: "var(--agri-warm-500)" }}>
               Browse the marketplace and place your first order!
             </div>
-            <a
+            <Link
               href="/marketplace"
               className="agri-btn-primary"
               style={{ display: "inline-block", marginTop: "18px", textDecoration: "none" }}
             >
               Go to Marketplace
-            </a>
+            </Link>
           </div>
         )}
 

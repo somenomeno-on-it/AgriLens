@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ProduceCard, ProduceListing } from "@/components/ProduceCard";
 import { getAuthHeaders } from "@/lib/auth";
-import LogoutButton from "@/components/LogoutButton";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:3001";

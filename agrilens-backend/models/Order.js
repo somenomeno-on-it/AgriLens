@@ -99,6 +99,7 @@ const orderSchema = new Schema(
       default: "pending",
       index: true,
     },
+    deliveryPending: { type: Boolean, select: false },
     statusHistory: {
       type: [statusHistorySchema],
       default: [],

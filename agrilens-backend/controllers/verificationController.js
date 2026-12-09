@@ -4,11 +4,11 @@ const AuditLog = require("../models/AuditLog");
 const Agent = require("../models/Agent");
 const { createNotification } = require("../services/notificationService");
 const { recalculateBadge } = require("../services/badgeService");
-const mongoose = require("mongoose");
+const { assignedFarmFilter } = require("../middleware/regionScope");
+const { recordProduceSnapshot } = require("../services/produceHistoryService");
 
 async function verifyListing(req, res) {
   try {
-    const { id } = req.params;
     const { action, grade, feedback } = req.body;
 
     if (action !== "approved" && action !== "rejected") {
@@ -25,12 +25,8 @@ async function verifyListing(req, res) {
       return res.status(400).json({ message: "grade must be between 0 and 100" });
     }
 
-    // Always load full listing for updates + notifications (region middleware only loads farmId).
-    const listing = await Listing.findById(id);
-    if (!listing || listing.isRemoved) {
-      return res.status(404).json({ message: "Listing not found" });
-    }
-
+    const listing = req.listing;
+    const previousStatus = listing.status;
     listing.status = action;
     listing.verificationStatus = action;
     if (numericGrade != null) {
@@ -47,6 +43,10 @@ async function verifyListing(req, res) {
     listing.verifiedAt = new Date();
 
     await listing.save();
+
+    if (previousStatus !== action) {
+      await recordProduceSnapshot(listing, previousStatus);
+    }
 
     await AuditLog.create({
       agentId: req.user.id,
@@ -84,27 +84,16 @@ async function verifyListing(req, res) {
 
 async function getAgentQueue(req, res) {
   try {
-    const { id } = req.params;
-    if (!req.user || req.user.id !== id) {
-      return res.status(403).json({ message: "Agent id mismatch" });
-    }
-
-    const page = Math.max(Number(req.query.page) || 1, 1);
-    const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 100);
+    const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 100);
     const skip = (page - 1) * limit;
 
-    const assignedRegions = Array.isArray(req.user?.assignedRegions)
-      ? req.user.assignedRegions
-      : [];
-    if (!assignedRegions.length) {
+    const regions = req.user.regions;
+    if (!regions.length) {
       return res.status(403).json({ message: "Agent has no assigned regions" });
     }
 
-    const regexRegions = assignedRegions.map(r => new RegExp(`^${r}$`, 'i'));
-    const farms = await Farm.find({
-      "location.upazila": { $in: regexRegions },
-    }).select("_id");
-
+    const farms = await Farm.find(assignedFarmFilter(regions)).select("_id");
     const farmIds = farms.map((farm) => farm._id);
     if (!farmIds.length) {
       return res.json({
@@ -119,10 +108,16 @@ async function getAgentQueue(req, res) {
       isRemoved: { $ne: true },
     };
 
+    const crop = typeof req.query.crop === "string" ? req.query.crop.trim() : "";
+    if (crop) {
+      filter.cropType = { $regex: crop.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
+    }
+    const direction = req.query.sort === "oldest" ? 1 : -1;
+
     const [total, listings] = await Promise.all([
       Listing.countDocuments(filter),
       Listing.find(filter)
-        .sort({ createdAt: -1 })
+        .sort({ createdAt: direction, _id: direction })
         .skip(skip)
         .limit(limit)
         .populate("farmId", "name location"),
@@ -144,18 +139,13 @@ async function getAgentQueue(req, res) {
 
 async function flagListing(req, res) {
   try {
-    const { id } = req.params;
     const { flagReason } = req.body;
 
-    if (!flagReason || !flagReason.trim()) {
+    if (typeof flagReason !== "string" || !flagReason.trim()) {
       return res.status(400).json({ message: "flagReason is required" });
     }
 
-    const listing = await Listing.findById(id);
-    if (!listing || listing.isRemoved) {
-      return res.status(404).json({ message: "Listing not found" });
-    }
-
+    const listing = req.listing;
     listing.isFlagged = true;
     listing.flagReason = flagReason.trim();
     listing.flaggedBy = req.user.id;
@@ -178,7 +168,15 @@ async function flagListing(req, res) {
   }
 }
 
+function getPendingListing(req, res) {
+  if (req.listing.status !== "pending") {
+    return res.status(404).json({ message: "Listing not found in your pending queue" });
+  }
+  return res.json(req.listing);
+}
+
 module.exports = {
+  getPendingListing,
   verifyListing,
   getAgentQueue,
   flagListing,

@@ -29,7 +29,7 @@ export function ProduceHeatmapLayer({
   const map = useMap();
   const layerRef = useRef<L.Layer | null>(null);
 
-  const centerKey = mapCenter ? `${mapCenter[0]},${mapCenter[1]}` : "";
+  const [centerLat, centerLng] = mapCenter ?? [];
 
   useEffect(() => {
     let isCancelled = false;
@@ -46,10 +46,10 @@ export function ProduceHeatmapLayer({
       url.searchParams.set("produce", selectedProduce);
       if (district) url.searchParams.set("district", district);
       if (upazila) url.searchParams.set("upazila", upazila);
-      if (radius && radius > 0 && mapCenter) {
+      if (radius && radius > 0 && centerLat != null && centerLng != null) {
         url.searchParams.set("radius", radius.toString());
-        url.searchParams.set("lat", mapCenter[0].toString());
-        url.searchParams.set("lng", mapCenter[1].toString());
+        url.searchParams.set("lat", centerLat.toString());
+        url.searchParams.set("lng", centerLng.toString());
       }
 
       const res = await fetch(url.toString(), { cache: "no-store" });
@@ -97,7 +97,7 @@ export function ProduceHeatmapLayer({
         layerRef.current = null;
       }
     };
-  }, [map, selectedProduce, district, upazila, radius, centerKey]);
+  }, [map, selectedProduce, district, upazila, radius, centerLat, centerLng]);
 
   return null;
 }

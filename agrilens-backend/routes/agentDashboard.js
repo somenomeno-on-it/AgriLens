@@ -1,6 +1,6 @@
 const express = require("express");
 const { requireAuth, requireAgent } = require("../middleware/auth");
-const { regionScope } = require("../middleware/regionScope");
+const { requireMatchingAgent } = require("../middleware/regionScope");
 const {
   getAgentDashboard,
   getAgentStats,
@@ -8,7 +8,7 @@ const {
 
 const router = express.Router();
 
-router.get("/agent/:id/dashboard", requireAuth, requireAgent, regionScope, getAgentDashboard);
-router.get("/agent/:id/stats", requireAuth, requireAgent, regionScope, getAgentStats);
+router.get("/agent/:id/dashboard", requireAuth, requireAgent, requireMatchingAgent, getAgentDashboard);
+router.get("/agent/:id/stats", requireAuth, requireAgent, requireMatchingAgent, getAgentStats);
 
 module.exports = router;

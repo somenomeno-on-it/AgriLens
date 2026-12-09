@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
-import { getAssignedRegions, getAuthHeaders, getCurrentUserId } from "@/lib/auth";
+import { getAuthHeaders } from "@/lib/auth";
 import { ArrowLeft, CheckCircle2, AlertTriangle, XCircle, ChevronLeft, ChevronRight } from "lucide-react";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:3001";
@@ -19,12 +19,6 @@ type Listing = {
   farmerId: string;
   photos?: string[];
 };
-
-function getAgentContext() {
-  const id = getCurrentUserId();
-  const assignedRegions = getAssignedRegions();
-  return { id, assignedRegions };
-}
 
 function getPhotoUrl(photoPath: string | null | undefined): string {
   if (!photoPath) return "";
@@ -75,36 +69,34 @@ export default function AgentVerifyPage() {
   useEffect(() => {
     if (!listingId) return;
 
-    const fetchListingFromQueue = async () => {
+    const controller = new AbortController();
+
+    const loadListing = async () => {
       setLoading(true);
       setError("");
+      setActivePhotoIndex(0);
       try {
-        const agent = getAgentContext();
-        const res = await fetch(`${API_BASE}/api/agent/${agent.id}/queue?page=1&limit=100`, {
-          headers: getAuthHeaders(
-            agent.assignedRegions.length
-              ? { "x-assigned-regions": JSON.stringify(agent.assignedRegions) }
-              : {}
-          ),
+        const res = await fetch(`${API_BASE}/api/listings/${listingId}/verify`, {
+          headers: getAuthHeaders(),
+          signal: controller.signal,
         });
-
-        if (!res.ok) throw new Error("Failed to load listing");
         const payload = await res.json();
-        const found = (payload.data || []).find((item: Listing) => item._id === listingId);
-
-        if (!found) {
-          setError("Listing not found in your pending queue.");
-        } else {
-          setListing(found);
+        if (controller.signal.aborted) return;
+        if (!res.ok) {
+          setListing(null);
+          setError(payload.message || "Failed to load listing details.");
+          return;
         }
-      } catch (err) {
-        setError("Failed to load listing details.");
+        setListing(payload as Listing);
+      } catch {
+        if (!controller.signal.aborted) setError("Failed to load listing details.");
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
 
-    fetchListingFromQueue();
+    loadListing();
+    return () => controller.abort();
   }, [listingId]);
 
   useEffect(() => {
@@ -120,14 +112,9 @@ export default function AgentVerifyPage() {
     if (!pendingAction || !listingId) return;
     setSubmitting(true);
     try {
-      const agent = getAgentContext();
       const res = await fetch(`${API_BASE}/api/listings/${listingId}/verify`, {
         method: "PATCH",
-        headers: getAuthHeaders(
-          agent.assignedRegions.length
-            ? { "x-assigned-regions": JSON.stringify(agent.assignedRegions) }
-            : {}
-        ),
+        headers: getAuthHeaders(),
         body: JSON.stringify({
           action: pendingAction,
           grade,
@@ -142,7 +129,7 @@ export default function AgentVerifyPage() {
       setToast({ type: "success", message: `Listing ${pendingAction} successfully.` });
       setPendingAction(null);
       router.push("/agent/queue");
-    } catch (err) {
+    } catch {
       setToast({ type: "error", message: "Failed to submit verification." });
       setPendingAction(null);
     } finally {
@@ -154,17 +141,9 @@ export default function AgentVerifyPage() {
     if (!listingId || !flagReason.trim()) return;
     setSubmitting(true);
     try {
-      const agent = getAgentContext();
       const res = await fetch(`${API_BASE}/api/listings/${listingId}/flag`, {
         method: "PATCH",
-        headers: {
-          ...getAuthHeaders(
-            agent.assignedRegions.length
-              ? { "x-assigned-regions": JSON.stringify(agent.assignedRegions) }
-              : {}
-          ),
-          "Content-Type": "application/json"
-        },
+        headers: getAuthHeaders(),
         body: JSON.stringify({ flagReason }),
       });
 
@@ -175,7 +154,7 @@ export default function AgentVerifyPage() {
       setToast({ type: "success", message: "Listing flagged for review." });
       setPendingAction(null);
       router.push("/agent/queue");
-    } catch (err) {
+    } catch {
       setToast({ type: "error", message: "Failed to flag listing." });
       setPendingAction(null);
     } finally {

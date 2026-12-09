@@ -2,6 +2,7 @@ const Listing = require("../models/Listing");
 const Farm = require("../models/Farm");
 const AuditLog = require("../models/AuditLog");
 const FarmerProfile = require("../models/FarmerProfile");
+const { assignedFarmFilter } = require("../middleware/regionScope");
 
 function startOfToday() {
   const dt = new Date();
@@ -9,25 +10,12 @@ function startOfToday() {
   return dt;
 }
 
-async function getScopedFarmAndFarmerMaps(upazilas) {
-  if (!upazilas.length) {
-    return {
-      farmIds: [],
-      farmById: new Map(),
-      farmerNameById: new Map(),
-    };
-  }
+async function getScopedFarms(regions) {
+  if (!regions.length) return [];
+  return Farm.find(assignedFarmFilter(regions)).select("_id farmerProfile").lean();
+}
 
-  const regexUpazilas = upazilas.map(u => new RegExp(`^${u}$`, 'i'));
-  console.log('[DEBUG] Looking for farms with upazilas:', upazilas);
-  const farms = await Farm.find({
-    "location.upazila": { $in: regexUpazilas },
-  })
-    .select("_id location farmerProfile")
-    .lean();
-  console.log('[DEBUG] Farms found:', farms.length, farms.map(f => ({ id: f._id, upazila: f.location?.upazila })));
-
-  const farmIds = farms.map((farm) => farm._id);
+async function getFarmerNamesByFarm(farms) {
   const farmerProfileIds = farms
     .map((farm) => farm.farmerProfile)
     .filter(Boolean);
@@ -41,44 +29,40 @@ async function getScopedFarmAndFarmerMaps(upazilas) {
     farmerProfiles.map((profile) => [String(profile._id), profile.fullName || "Unknown Farmer"])
   );
 
-  const farmerNameById = new Map(
+  return new Map(
     farms.map((farm) => [
       String(farm._id),
       farmerNameByProfileId.get(String(farm.farmerProfile)) || "Unknown Farmer",
     ])
   );
-
-  const farmById = new Map(farms.map((farm) => [String(farm._id), farm]));
-
-  return { farmIds, farmById, farmerNameById };
 }
 
 async function getAgentDashboard(req, res) {
   try {
-    const upazilas = req.regionScope?.upazilas || [];
-    const { farmIds, farmerNameById } = await getScopedFarmAndFarmerMaps(upazilas);
+    const farms = await getScopedFarms(req.user.regions);
+    const farmIds = farms.map((farm) => farm._id);
 
     if (!farmIds.length) {
       return res.json({ data: [] });
     }
 
-    console.log('[DEBUG] Querying listings for farmIds:', farmIds.map(id => id.toString()));
     const listings = await Listing.find({
       farmId: { $in: farmIds },
+      status: { $ne: "deleted" },
       isRemoved: { $ne: true },
     })
       .sort({ createdAt: -1 })
       .select("cropType expectedHarvestDate pricePerUnit photos verificationStatus status farmId")
       .lean();
-    console.log('[DEBUG] Listings found:', listings.length, listings.map(l => ({ id: l._id, crop: l.cropType, farmId: l.farmId })));
 
+    const farmerNameById = await getFarmerNamesByFarm(farms);
     const data = listings.map((listing) => ({
       id: String(listing._id),
       produceName: listing.cropType || "",
       harvestDate: listing.expectedHarvestDate || null,
       price: listing.pricePerUnit ?? null,
       imageUrl: Array.isArray(listing.photos) && listing.photos.length ? listing.photos[0] : null,
-      status: listing.verificationStatus || listing.status || "pending",
+      status: listing.status || listing.verificationStatus || "pending",
       farmerName: farmerNameById.get(String(listing.farmId)) || "Unknown Farmer",
     }));
 
@@ -91,9 +75,9 @@ async function getAgentDashboard(req, res) {
 
 async function getAgentStats(req, res) {
   try {
-    const upazilas = req.regionScope?.upazilas || [];
-    const agentId = String(req.params.id);
-    const { farmIds } = await getScopedFarmAndFarmerMaps(upazilas);
+    const agentId = req.user.id;
+    const farms = await getScopedFarms(req.user.regions);
+    const farmIds = farms.map((farm) => farm._id);
 
     if (!farmIds.length) {
       return res.json({
@@ -107,7 +91,7 @@ async function getAgentStats(req, res) {
     const [pendingCount, scopedListingIds] = await Promise.all([
       Listing.countDocuments({
         farmId: { $in: farmIds },
-        verificationStatus: "pending",
+        status: "pending",
         isRemoved: { $ne: true },
       }),
       Listing.find({

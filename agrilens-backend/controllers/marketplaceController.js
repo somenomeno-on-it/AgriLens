@@ -1,9 +1,9 @@
 const Listing = require("../models/Listing");
 const FarmerProfile = require("../models/FarmerProfile");
 
-function toPositiveNumber(value) {
+function toFiniteNumber(value) {
   const parsed = Number(value);
-  if (Number.isNaN(parsed)) return null;
+  if (!Number.isFinite(parsed)) return null;
   return parsed;
 }
 
@@ -30,19 +30,19 @@ async function getPublicListings(req, res) {
     };
 
     if (crop) {
-      query.cropType = { $regex: String(crop).trim(), $options: "i" };
+      query.cropType = { $regex: String(crop).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
     }
 
-    const parsedMinPrice = minPrice != null ? toPositiveNumber(minPrice) : null;
-    const parsedMaxPrice = maxPrice != null ? toPositiveNumber(maxPrice) : null;
+    const parsedMinPrice = minPrice != null ? toFiniteNumber(minPrice) : null;
+    const parsedMaxPrice = maxPrice != null ? toFiniteNumber(maxPrice) : null;
     if (parsedMinPrice != null || parsedMaxPrice != null) {
       query.pricePerUnit = {};
       if (parsedMinPrice != null) query.pricePerUnit.$gte = parsedMinPrice;
       if (parsedMaxPrice != null) query.pricePerUnit.$lte = parsedMaxPrice;
     }
 
-    const parsedMinGrade = minGrade != null ? toPositiveNumber(minGrade) : null;
-    const parsedMaxGrade = maxGrade != null ? toPositiveNumber(maxGrade) : null;
+    const parsedMinGrade = minGrade != null ? toFiniteNumber(minGrade) : null;
+    const parsedMaxGrade = maxGrade != null ? toFiniteNumber(maxGrade) : null;
     if (parsedMinGrade != null || parsedMaxGrade != null) {
       query.grade = {};
       if (parsedMinGrade != null) query.grade.$gte = parsedMinGrade;
@@ -58,7 +58,6 @@ async function getPublicListings(req, res) {
 
     const farmers = await FarmerProfile.find({
       userId: { $in: farmerIds },
-      isSuspended: { $ne: true },
     })
       .select("userId verifiedBadge isSuspended")
       .lean();
@@ -69,7 +68,7 @@ async function getPublicListings(req, res) {
     const visibleListings = listings
       .filter((listing) => {
         const farmer = farmerMap.get(String(listing.farmerId || ""));
-        if (farmer?.isSuspended) return false;
+        if (!farmer || farmer.isSuspended) return false;
 
         if (districtFilter) {
           const listingDistrict = String(listing?.farmId?.location?.district || "")

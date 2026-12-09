@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { clearAuthSession, getCurrentUserRole } from "@/lib/auth";
+import { clearAuthSession } from "@/lib/auth";
+import { useAuthSession } from "@/hooks/useAuthSession";
 
 /**
  * AdminRoute — client-side route guard for JWT auth.
@@ -12,18 +12,11 @@ import { clearAuthSession, getCurrentUserRole } from "@/lib/auth";
  */
 export default function AdminRoute({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const [mounted, setMounted] = useState(false);
+  const { ready, user } = useAuthSession();
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  if (!ready) return null;
 
-  // Return null on both server AND first client render so the HTML always matches.
-  if (!mounted) return null;
-
-  const role = getCurrentUserRole();
-
-  if (role !== "admin") {
+  if (user?.role !== "admin") {
     return (
       <div className="agri-admin-shell flex min-h-screen flex-col items-center justify-center gap-4 p-6">
         <Card className="agri-card w-full max-w-md p-6 space-y-4">

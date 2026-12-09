@@ -5,12 +5,16 @@ import { getAdminHeaders, API_BASE } from "@/lib/adminApi";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
-function Skeleton({ className = "" }: { className?: string }) {
-  return <div className={`animate-pulse rounded-md bg-muted ${className}`} />;
-}
+type FlaggedListing = {
+  id: string;
+  cropType: string;
+  farmerName?: string;
+  flaggedAt?: string;
+  flagReason?: string;
+};
 
 export default function ModerationQueue() {
-  const [listings, setListings] = useState<any[]>([]);
+  const [listings, setListings] = useState<FlaggedListing[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   
@@ -29,7 +33,7 @@ export default function ModerationQueue() {
       if (!res.ok) throw new Error("Failed to fetch");
       const data = await res.json();
       setListings(data.data || []);
-    } catch (err) {
+    } catch {
       setError("Failed to load flagged listings");
     } finally {
       setLoading(false);
@@ -63,7 +67,7 @@ export default function ModerationQueue() {
       if (!res.ok) throw new Error("Failed to remove");
       setListings((prev) => prev.filter((l) => l.id !== selectedListingId));
       closeRemoveDialog();
-    } catch (err) {
+    } catch {
       alert("Failed to remove listing");
     } finally {
       setIsSubmitting(false);
@@ -78,7 +82,7 @@ export default function ModerationQueue() {
       });
       if (!res.ok) throw new Error("Failed to dismiss flag");
       setListings((prev) => prev.filter((l) => l.id !== id));
-    } catch (err) {
+    } catch {
       alert("Failed to dismiss flag");
     }
   };
@@ -90,7 +94,7 @@ export default function ModerationQueue() {
 
       {error && <div className="agri-alert agri-alert-error">{error}</div>}
 
-      <Card className="agri-card overflow-hidden">
+      <Card className="agri-card overflow-x-auto">
         <table className="agri-table text-sm">
           <thead>
             <tr>
@@ -114,7 +118,7 @@ export default function ModerationQueue() {
               listings.map((l) => (
                 <tr key={l.id}>
                   <td className="p-4">{l.cropType}</td>
-                  <td className="p-4">{l.farmerId?.fullName || "Unknown"}</td>
+                  <td className="p-4">{l.farmerName || "Unknown"}</td>
                   <td className="p-4">{l.flaggedAt ? new Date(l.flaggedAt).toLocaleDateString() : ""}</td>
                   <td className="p-4 italic text-red-600/80">{l.flagReason}</td>
                   <td className="p-4 text-right space-x-2">
