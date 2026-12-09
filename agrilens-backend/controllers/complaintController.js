@@ -202,7 +202,7 @@ async function getComplaintEvidence(req, res, next) {
   }
 
   return res.sendFile(filename, {
-    root: path.join(__dirname, "..", "uploads", "evidence"),
+    root: path.join(require("../utils/uploadsDir").getUploadsRoot(), "evidence"),
     cacheControl: false,
     headers: { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" },
   }, error => {

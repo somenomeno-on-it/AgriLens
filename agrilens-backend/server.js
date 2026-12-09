@@ -4,6 +4,7 @@ const mongoose = require("mongoose");
 const path = require("path");
 require("dotenv").config();
 const { getJwtSecret } = require("./utils/jwtSecret");
+const { getUploadsRoot } = require("./utils/uploadsDir");
 
 getJwtSecret();
 if (process.env.NODE_ENV === "production" && !process.env.MONGODB_URI?.trim()) {
@@ -35,7 +36,7 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-app.use("/uploads/produce", express.static(path.join(__dirname, "uploads", "produce"), {
+app.use("/uploads/produce", express.static(path.join(getUploadsRoot(), "produce"), {
   setHeaders(res) {
     res.setHeader("X-Content-Type-Options", "nosniff");
   },
@@ -69,15 +70,26 @@ const PORT = process.env.PORT || 3001;
 const MONGODB_URI =
   process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/agrilens";
 
-mongoose
-  .connect(MONGODB_URI)
-  .then(() => {
-    console.log("Connected to MongoDB");
-    app.listen(PORT, () => {
-      console.log(`Server running on port ${PORT}`);
+async function connectDb() {
+  if (mongoose.connection.readyState === 1) {
+    return mongoose.connection;
+  }
+  await mongoose.connect(MONGODB_URI, { maxIdleTimeMS: 30000 });
+  console.log("Connected to MongoDB");
+  return mongoose.connection;
+}
+
+if (require.main === module) {
+  connectDb()
+    .then(() => {
+      app.listen(PORT, () => {
+        console.log(`Server running on port ${PORT}`);
+      });
+    })
+    .catch((err) => {
+      console.error("Failed to connect to MongoDB", err);
+      process.exit(1);
     });
-  })
-  .catch((err) => {
-    console.error("Failed to connect to MongoDB", err);
-    process.exit(1);
-  });
+}
+
+module.exports = { app, connectDb };
