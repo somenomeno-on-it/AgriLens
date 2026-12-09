@@ -4,12 +4,10 @@ import { useRouter } from "next/navigation";
 import { clearAuthSession } from "@/lib/auth";
 
 type LogoutButtonProps = {
-  variant?: "default" | "outline" | "destructive";
   className?: string;
 };
 
 export default function LogoutButton({
-  variant = "outline",
   className,
 }: LogoutButtonProps) {
   const router = useRouter();

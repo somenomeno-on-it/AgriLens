@@ -9,16 +9,8 @@ const PROTECTED_PREFIXES = [
   "/agent",
 ];
 
-const PUBLIC_PATHS = ["/login", "/signup", "/403"];
-
 function isProtectedPath(pathname: string) {
   return PROTECTED_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
-  );
-}
-
-function isPublicPath(pathname: string) {
-  return PUBLIC_PATHS.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
   );
 }
@@ -29,12 +21,8 @@ export function proxy(request: NextRequest) {
 
   if (isProtectedPath(pathname) && !token) {
     const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("next", pathname);
+    loginUrl.searchParams.set("next", pathname + request.nextUrl.search);
     return NextResponse.redirect(loginUrl);
-  }
-
-  if ((pathname === "/" || isPublicPath(pathname)) && token && pathname !== "/403") {
-    return NextResponse.next();
   }
 
   return NextResponse.next();

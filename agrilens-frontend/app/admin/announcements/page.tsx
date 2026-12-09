@@ -125,7 +125,7 @@ export default function AnnouncementsPage() {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error((err as any).message || "Failed to create");
+        throw new Error(err.message || "Failed to create");
       }
       const created: Announcement = await res.json();
       setAnnouncements((prev) => [created, ...prev]);
@@ -135,8 +135,8 @@ export default function AnnouncementsPage() {
       setFormAudience("all");
       setFormDistrict("");
       setFormUpazila("");
-    } catch (err: any) {
-      setFormError(err.message || "Failed to create announcement.");
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Failed to create announcement.");
     } finally {
       setSubmitting(false);
     }

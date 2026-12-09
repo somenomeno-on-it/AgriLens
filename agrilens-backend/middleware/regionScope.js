@@ -1,70 +1,31 @@
-const Agent = require("../models/Agent");
-
-function normalizeRegionValue(value) {
-  return String(value || "").trim().toLowerCase();
+function normalizeAgentRegions(regions) {
+  if (!Array.isArray(regions)) return [];
+  return regions
+    .map((region) => ({
+      district: String(region?.district || "").trim().toLowerCase(),
+      upazila: String(region?.upazila || "").trim().toLowerCase(),
+    }))
+    .filter((region) => region.district && region.upazila);
 }
 
-function parseHeaderRegions(rawHeader) {
-  if (!rawHeader) return [];
+function exactRegionName(value) {
+  return new RegExp(`^\\s*${value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i");
+}
 
-  try {
-    const parsed = JSON.parse(rawHeader);
-    if (Array.isArray(parsed)) {
-      return parsed
-        .map((entry) => normalizeRegionValue(entry))
-        .filter(Boolean)
-        .map((upazila) => ({ district: "", upazila }));
-    }
-  } catch (err) {
-    // Fallback to CSV parsing.
+function assignedFarmFilter(regions) {
+  return {
+    $or: regions.map(({ district, upazila }) => ({
+      "location.district": exactRegionName(district),
+      "location.upazila": exactRegionName(upazila),
+    })),
+  };
+}
+
+function requireMatchingAgent(req, res, next) {
+  if (req.params.id !== req.user.id) {
+    return res.status(403).json({ message: "Agent id mismatch" });
   }
-
-  return String(rawHeader)
-    .split(",")
-    .map((entry) => normalizeRegionValue(entry))
-    .filter(Boolean)
-    .map((upazila) => ({ district: "", upazila }));
+  return next();
 }
 
-async function regionScope(req, res, next) {
-  try {
-    const routeAgentId = String(req.params.id || "").trim();
-    const requesterId = String(req.user?.id || "").trim();
-
-    if (!routeAgentId || !requesterId || routeAgentId !== requesterId) {
-      return res.status(403).json({ message: "Agent id mismatch" });
-    }
-
-    const headerAssignedRegions = parseHeaderRegions(req.header("x-assigned-regions"));
-
-    const agent = await Agent.findOne({ userId: requesterId }).select(
-      "assignedRegions"
-    );
-    const dbAssignedRegions = Array.isArray(agent?.assignedRegions)
-      ? agent.assignedRegions
-          .map((region) => ({
-            district: normalizeRegionValue(region?.district),
-            upazila: normalizeRegionValue(region?.upazila),
-          }))
-          .filter((region) => region.upazila)
-      : [];
-
-    const effectiveRegions = dbAssignedRegions.length
-      ? dbAssignedRegions
-      : headerAssignedRegions;
-    const upazilas = [...new Set(effectiveRegions.map((r) => r.upazila))];
-
-    req.regionScope = {
-      assignedRegions: effectiveRegions,
-      upazilas,
-    };
-    req.query.upazilas = upazilas.join(",");
-    return next();
-  } catch (err) {
-    return res.status(500).json({ message: "Failed to build region scope" });
-  }
-}
-
-module.exports = {
-  regionScope,
-};
+module.exports = { normalizeAgentRegions, assignedFarmFilter, requireMatchingAgent };

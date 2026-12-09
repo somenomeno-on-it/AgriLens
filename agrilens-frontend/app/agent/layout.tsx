@@ -1,15 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   ClipboardList,
   MapPin
 } from "lucide-react";
 import LogoutButton from "@/components/LogoutButton";
-import { useEffect, useState } from "react";
-import { getAssignedRegions, getAuthUser } from "@/lib/auth";
+import { useEffect } from "react";
+import { getAssignedRegions } from "@/lib/auth";
+import { useAuthSession } from "@/hooks/useAuthSession";
 
 const navItems = [
   { label: "Dashboard", href: "/agent/dashboard", icon: LayoutDashboard },
@@ -18,27 +19,22 @@ const navItems = [
 
 export default function AgentLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const [regions, setRegions] = useState<any[]>([]);
+  const router = useRouter();
+  const { ready, user } = useAuthSession();
+  const allowed = user?.role === "agent";
 
   useEffect(() => {
-    try {
-      const res = getAssignedRegions();
-      if (Array.isArray(res)) setRegions(res);
-      
-      const role = getAuthUser()?.role;
-      if (role !== "agent" && role !== "admin") {
-        window.location.href = "/login";
-      }
-    } catch {
-      // ignore
-    }
-  }, []);
+    if (ready && !allowed) router.replace("/login");
+  }, [allowed, ready, router]);
+
+  if (!ready || !allowed) return null;
+  const regions = getAssignedRegions(user);
 
   return (
-    <div className="agri-admin-shell flex min-h-screen">
+    <div className="agri-admin-shell">
       {/* ── Sidebar ── */}
-      <aside className="agri-admin-sidebar w-64 shrink-0 flex flex-col">
-        <div className="px-6 py-5 border-b border-white/10">
+      <aside className="agri-admin-sidebar">
+        <div className="agri-portal-brand">
           <span className="text-xs font-semibold uppercase tracking-widest text-emerald-100/80">
             Agent Portal
           </span>
@@ -47,13 +43,14 @@ export default function AgentLayout({ children }: { children: React.ReactNode })
           </p>
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-0.5">
+        <nav className="agri-portal-nav" aria-label="Agent navigation">
           {navItems.map(({ label, href, icon: Icon }) => {
-            const isActive = pathname.startsWith(href);
+            const isActive = pathname === href || (href === "/agent/queue" && pathname.startsWith("/agent/verify/"));
             return (
               <Link
                 key={href}
                 href={href}
+                aria-current={isActive ? "page" : undefined}
                 className={`agri-admin-nav-link ${isActive ? "agri-admin-nav-link-active" : ""}`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
@@ -63,27 +60,26 @@ export default function AgentLayout({ children }: { children: React.ReactNode })
           })}
         </nav>
 
-        <div className="px-6 py-4 border-t border-white/10 space-y-2">
+        <div className="hidden px-6 py-4 border-t border-white/10 md:block">
           {regions.length > 0 && (
             <div className="space-y-1 mb-4">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-100/60">
                 Assigned Regions
               </span>
-              {regions.map((r, i) => (
-                <div key={i} className="text-xs text-emerald-100 flex items-center gap-1.5">
+              {regions.map((r) => (
+                <div key={`${r.district}/${r.upazila}`} className="text-xs text-emerald-100 flex items-center gap-1.5">
                   <MapPin className="h-3 w-3" />
-                  <span className="capitalize">{r.upazila}, {r.district}</span>
+                  <span className="capitalize">{[r.upazila, r.district].filter(Boolean).join(", ")}</span>
                 </div>
               ))}
             </div>
           )}
-          <p className="text-xs text-emerald-100/70">AgriLens Agent v1.0</p>
         </div>
       </aside>
 
       {/* ── Main content ── */}
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="agri-admin-topbar px-8 py-4 flex items-center justify-between">
+      <div className="min-w-0">
+        <header className="agri-admin-topbar">
           <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
             {navItems.find((n) => pathname.startsWith(n.href))?.label ?? "Agent Panel"}
           </h2>
@@ -95,9 +91,7 @@ export default function AgentLayout({ children }: { children: React.ReactNode })
             <LogoutButton />
           </div>
         </header>
-        <main className="flex-1 p-8">
-          <div className="agri-admin-page">{children}</div>
-        </main>
+        <div className="agri-admin-page">{children}</div>
       </div>
     </div>
   );

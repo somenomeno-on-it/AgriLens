@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
-import { getAssignedRegions, getAuthHeaders, getCurrentUserId } from "@/lib/auth";
+import { getAuthHeaders, getCurrentUserId } from "@/lib/auth";
 import { Calendar, PackageOpen, CheckCircle2 } from "lucide-react";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:3001";
@@ -29,12 +29,6 @@ type QueueResponse = {
   };
 };
 
-function getAgentContext() {
-  const id = getCurrentUserId();
-  const assignedRegions = getAssignedRegions();
-  return { id, assignedRegions };
-}
-
 function getPhotoUrl(photoPath: string | null | undefined): string {
   if (!photoPath) return "";
   if (photoPath.startsWith("http")) return photoPath;
@@ -55,50 +49,36 @@ export default function AgentQueuePage() {
   const limit = 10;
 
   useEffect(() => {
+    const controller = new AbortController();
     const fetchQueue = async () => {
       setLoading(true);
       setError("");
       try {
-        const agent = getAgentContext();
-        const res = await fetch(
-          `${API_BASE}/api/agent/${agent.id}/queue?page=${page}&limit=${limit}`,
-          {
-            headers: getAuthHeaders(
-              agent.assignedRegions.length
-                ? { "x-assigned-regions": JSON.stringify(agent.assignedRegions) }
-                : {}
-            ),
-          }
-        );
+        const params = new URLSearchParams({ page: String(page), limit: String(limit), sort: sortBy });
+        if (produceFilter.trim()) params.set("crop", produceFilter.trim());
+        const res = await fetch(`${API_BASE}/api/agent/${getCurrentUserId()}/queue?${params}`, {
+          headers: getAuthHeaders(),
+          signal: controller.signal,
+        });
 
         if (!res.ok) {
           throw new Error("Failed to load pending queue");
         }
 
         const payload = (await res.json()) as QueueResponse;
+        if (controller.signal.aborted) return;
         setItems(payload.data || []);
         setTotalPages(payload.pagination?.totalPages || 1);
-      } catch (err) {
-        setError("Failed to load pending queue.");
+      } catch {
+        if (!controller.signal.aborted) setError("Failed to load pending queue.");
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
 
     fetchQueue();
-  }, [page]);
-
-  const filteredAndSorted = useMemo(() => {
-    const filtered = items.filter((item) =>
-      item.cropType.toLowerCase().includes(produceFilter.toLowerCase().trim())
-    );
-
-    return filtered.sort((a, b) => {
-      const aDate = new Date(a.createdAt || 0).getTime();
-      const bDate = new Date(b.createdAt || 0).getTime();
-      return sortBy === "newest" ? bDate - aDate : aDate - bDate;
-    });
-  }, [items, produceFilter, sortBy]);
+    return () => controller.abort();
+  }, [page, produceFilter, sortBy]);
 
   return (
     <div className="space-y-8 max-w-5xl mx-auto">
@@ -116,7 +96,10 @@ export default function AgentQueuePage() {
           <label className="agri-label">Filter by produce type</label>
           <input
             value={produceFilter}
-            onChange={(e) => setProduceFilter(e.target.value)}
+            onChange={(e) => {
+              setProduceFilter(e.target.value);
+              setPage(1);
+            }}
             placeholder="e.g., rice, tomato"
             className="agri-input"
           />
@@ -126,7 +109,10 @@ export default function AgentQueuePage() {
           <select
             className="agri-select"
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as "newest" | "oldest")}
+            onChange={(e) => {
+              setSortBy(e.target.value as "newest" | "oldest");
+              setPage(1);
+            }}
           >
             <option value="newest">Newest first</option>
             <option value="oldest">Oldest first</option>
@@ -147,7 +133,7 @@ export default function AgentQueuePage() {
 
       {!loading && !error && (
         <div className="space-y-4">
-          {filteredAndSorted.map((item) => (
+          {items.map((item) => (
             <Card key={item._id} className="agri-card p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
               <div className="flex items-start gap-4">
                 {item.photos && item.photos.length > 0 && item.photos[0] ? (
@@ -190,7 +176,7 @@ export default function AgentQueuePage() {
             </Card>
           ))}
 
-          {filteredAndSorted.length === 0 && (
+          {items.length === 0 && (
             <div className="agri-empty">
               <div className="agri-empty-icon">
                 <CheckCircle2 className="h-6 w-6 text-[var(--agri-green-600)]" />

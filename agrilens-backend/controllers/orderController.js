@@ -1,3 +1,6 @@
+const mongoose = require("mongoose");
+const FarmerProfile = require("../models/FarmerProfile");
+const { inventoryDeduction } = require("../services/inventoryService");
 const Listing = require("../models/Listing");
 const Order = require("../models/Order");
 const Customer = require("../models/Customer");
@@ -12,16 +15,22 @@ async function placeOrder(req, res) {
     const { listingId, orderedQty, customerContact } = req.body;
 
     const qty = Number(orderedQty);
-    if (Number.isNaN(qty) || qty <= 0) {
+    if (!Number.isFinite(qty) || qty <= 0) {
       return res
         .status(400)
         .json({ message: "orderedQty must be a number greater than 0" });
     }
 
-    if (!customerContact?.phone || !customerContact?.address) {
+    const phone = typeof customerContact?.phone === "string" ? customerContact.phone.trim() : "";
+    const address = typeof customerContact?.address === "string" ? customerContact.address.trim() : "";
+    if (!phone || !address) {
       return res.status(400).json({
         message: "customerContact.phone and customerContact.address are required",
       });
+    }
+
+    if (!mongoose.isObjectIdOrHexString(listingId)) {
+      return res.status(404).json({ message: "Listing not found" });
     }
 
     const listing = await Listing.findOne({
@@ -30,7 +39,10 @@ async function placeOrder(req, res) {
       isRemoved: { $ne: true },
     }).lean();
 
-    if (!listing) {
+    if (!listing || !(await FarmerProfile.exists({
+      userId: listing.farmerId,
+      isSuspended: { $ne: true },
+    }))) {
       return res.status(404).json({ message: "Listing not found" });
     }
 
@@ -52,10 +64,7 @@ async function placeOrder(req, res) {
       orderedQty: qty,
       unit: listing.unit,
       priceAtOrder: listing.pricePerUnit,
-      customerContact: {
-        phone: String(customerContact.phone).trim(),
-        address: String(customerContact.address).trim(),
-      },
+      customerContact: { phone, address },
       status: "pending",
       statusHistory: [{ status: "pending", changedAt: new Date() }],
     });
@@ -66,8 +75,8 @@ async function placeOrder(req, res) {
         produceName: listing.cropType,
         orderedQty: qty,
         unit: listing.unit,
-        customerPhone: customerContact.phone,
-        customerAddress: customerContact.address,
+        customerPhone: phone,
+        customerAddress: address,
         listingId: listing._id,
       });
     } catch (notifyErr) {
@@ -163,7 +172,8 @@ async function getFarmerOrders(req, res) {
 
     const { status, page = 1 } = req.query;
     const PAGE_SIZE = 20;
-    const skip = (Number(page) - 1) * PAGE_SIZE;
+    const pageNumber = Math.max(1, parseInt(page, 10) || 1);
+    const skip = (pageNumber - 1) * PAGE_SIZE;
 
     const filter = { farmerId };
     if (status) filter.status = status;
@@ -201,7 +211,7 @@ async function getFarmerOrders(req, res) {
     return res.json({
       orders: enriched,
       total,
-      page: Number(page),
+      page: pageNumber,
       pages: Math.ceil(total / PAGE_SIZE),
     });
   } catch (err) {
@@ -210,54 +220,82 @@ async function getFarmerOrders(req, res) {
 }
 
 // ─── Farmer / Admin: update order status ─────────────────────────────────────
-const ALLOWED_STATUSES = [
-  "confirmed",
-  "packaging",
-  "out_for_delivery",
-  "delivered",
-  "rejected",
-];
+const ORDER_STATUSES = ["pending", "confirmed", "packaging", "out_for_delivery", "delivered", "rejected"];
+const UPDATABLE_STATUSES = ORDER_STATUSES.slice(1);
+
+async function deductDeliveredStock(order) {
+  // Persist the deduction and its order ID together so simultaneous requests and retries
+  // cannot deduct twice, even if the order write fails after inventory has been updated.
+  const amount = { $min: ["$quantity", order.orderedQty] };
+  await Listing.updateOne(
+    { _id: order.listingId, fulfilledOrderIds: { $ne: order._id } },
+    [{
+      $set: {
+        ...inventoryDeduction(amount, "soldQuantity"),
+        fulfilledOrderIds: { $concatArrays: [{ $ifNull: ["$fulfilledOrderIds", []] }, [order._id]] },
+      },
+    }]
+  );
+}
 
 async function updateOrderStatus(req, res) {
   try {
     const { id } = req.params;
     const { status, farmerNote } = req.body;
 
-    if (!ALLOWED_STATUSES.includes(status)) {
+    if (!UPDATABLE_STATUSES.includes(status)) {
       return res.status(400).json({
-        message: `status must be one of: ${ALLOWED_STATUSES.join(", ")}`,
+        message: `status must be one of: ${UPDATABLE_STATUSES.join(", ")}`,
       });
     }
 
-    const order = await Order.findById(id);
-    if (!order) {
+    if (!mongoose.isObjectIdOrHexString(id)) {
+      return res.status(404).json({ message: "Order not found" });
+    }
+    const current = await Order.findById(id).select("+deliveryPending").lean();
+    if (!current) {
       return res.status(404).json({ message: "Order not found" });
     }
 
-    // Ownership guard — farmer must own the order; admin bypasses
-    if (req.user.role === "farmer") {
-      if (String(order.farmerId) !== String(req.user.id)) {
-        return res.status(403).json({ message: "Access denied" });
-      }
+    if (req.user.role === "farmer" && current.farmerId !== req.user.id) {
+      return res.status(403).json({ message: "Access denied" });
     }
 
-    // Apply status change
-    order.status = status;
-    order.statusHistory.push({ status, changedAt: new Date() });
+    const { deliveryPending, ...currentOrder } = current;
+    if (status === current.status) return res.json(currentOrder);
 
-    if (status === "rejected" && farmerNote !== undefined) {
-      order.farmerNote = String(farmerNote).trim();
+    if ((deliveryPending && status !== "delivered") ||
+        ORDER_STATUSES.indexOf(current.status) >= ORDER_STATUSES.indexOf(status) ||
+        current.status === "delivered") {
+      return res.status(409).json({ message: "This order can no longer move to that status" });
     }
 
-    await order.save();
-
-    // Inventory deduction on delivery
+    const filter = { _id: id, status: current.status, deliveryPending: { $ne: true } };
     if (status === "delivered") {
-      const current = await Listing.findById(order.listingId).select("quantity").lean();
-      if (current) {
-        const newQty = Math.max(0, Number(current.quantity) - order.orderedQty);
-        await Listing.findByIdAndUpdate(order.listingId, { $set: { quantity: newQty } });
+      if (!deliveryPending) {
+        const claim = await Order.updateOne(filter, { $set: { deliveryPending: true } });
+        if (!claim.modifiedCount) {
+          return res.status(409).json({ message: "The order changed. Refresh and try again." });
+        }
       }
+      await deductDeliveredStock(current);
+      filter.deliveryPending = true;
+    }
+
+    const updates = { status };
+    if (status === "rejected" && farmerNote !== undefined) {
+      updates.farmerNote = String(farmerNote).trim();
+    }
+    const order = await Order.findOneAndUpdate(filter, {
+      $set: updates,
+      $unset: { deliveryPending: 1 },
+      $push: { statusHistory: { status, changedAt: new Date() } },
+    }, { new: true });
+
+    if (!order) {
+      const latest = await Order.findById(id);
+      if (latest?.status === status) return res.json(latest);
+      return res.status(409).json({ message: "The order changed. Refresh and try again." });
     }
 
     // Notify the customer

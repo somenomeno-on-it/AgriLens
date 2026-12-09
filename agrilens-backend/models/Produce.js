@@ -40,6 +40,7 @@ const produceSchema = new Schema(
       type: Number,
       min: 0,
     },
+    fulfilledOrderIds: { type: [Schema.Types.ObjectId], default: undefined, select: false },
     soldQuantity: {
       type: Number,
       default: 0,

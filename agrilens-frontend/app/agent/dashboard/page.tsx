@@ -5,12 +5,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { useInterval } from "@/hooks/useInterval";
 import { getAssignedRegions, getAuthHeaders, getCurrentUserId } from "@/lib/auth";
+import { useAuthSession } from "@/hooks/useAuthSession";
 import AnnouncementBanner from "@/components/AnnouncementBanner";
 import {
   ListTodo,
   CheckCircle2,
   XCircle,
   TrendingUp,
+  type LucideIcon,
 } from "lucide-react";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:3001";
@@ -36,12 +38,6 @@ type StatsResponse = {
   approvalRate: number;
 };
 
-function getAgentContext() {
-  const id = getCurrentUserId();
-  const assignedRegions = getAssignedRegions();
-  return { id, assignedRegions };
-}
-
 function getPhotoUrl(photoPath: string | null | undefined): string {
   if (!photoPath) return "";
   if (photoPath.startsWith("http")) return photoPath;
@@ -57,7 +53,12 @@ function statusBadgeClass(status: DashboardListing["status"]) {
   return "agri-badge agri-badge-pending";
 }
 
-function MetricCard({ label, value, icon: Icon, accent = "bg-primary/10 text-primary" }: any) {
+function MetricCard({ label, value, icon: Icon, accent = "bg-primary/10 text-primary" }: {
+  label: string;
+  value: number | string;
+  icon: LucideIcon;
+  accent?: string;
+}) {
   return (
     <Card className="agri-stat-card flex items-start gap-4">
       <div className={`rounded-lg p-2.5 shrink-0 ${accent}`}>
@@ -85,25 +86,16 @@ export default function AgentDashboardPage() {
   const [error, setError] = useState("");
 
   const loadDashboard = useCallback(async () => {
-    const agent = getAgentContext();
     setError("");
 
     try {
       const [dashboardRes, statsRes] = await Promise.all([
-        fetch(`${API_BASE}/api/agent/${agent.id}/dashboard`, {
-          headers: getAuthHeaders(
-            agent.assignedRegions.length
-              ? { "x-assigned-regions": JSON.stringify(agent.assignedRegions) }
-              : {}
-          ),
+        fetch(`${API_BASE}/api/agent/${getCurrentUserId()}/dashboard`, {
+          headers: getAuthHeaders(),
           cache: "no-store",
         }),
-        fetch(`${API_BASE}/api/agent/${agent.id}/stats`, {
-          headers: getAuthHeaders(
-            agent.assignedRegions.length
-              ? { "x-assigned-regions": JSON.stringify(agent.assignedRegions) }
-              : {}
-          ),
+        fetch(`${API_BASE}/api/agent/${getCurrentUserId()}/stats`, {
+          headers: getAuthHeaders(),
           cache: "no-store",
         }),
       ]);
@@ -147,8 +139,8 @@ export default function AgentDashboardPage() {
   }, [items, searchTerm, sortBy]);
 
   // Get first assigned region for region-targeted announcements
-  const regions = getAssignedRegions() as any[];
-  const firstRegion = regions?.[0] ?? null;
+  const { user } = useAuthSession();
+  const firstRegion = getAssignedRegions(user)[0];
 
   return (
     <div className="space-y-8 max-w-7xl mx-auto">

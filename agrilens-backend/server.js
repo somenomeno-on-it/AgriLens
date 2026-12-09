@@ -35,19 +35,6 @@ app.get("/", (req, res) => {
   res.send("API is running");
 });
 
-// TEMPORARY DEBUG ENDPOINT - remove later
-app.get("/api/debug", async (req, res) => {
-  const Farm = require("./models/Farm");
-  const Produce = require("./models/Produce");
-  const Agent = require("./models/Agent");
-  const FarmerProfile = require("./models/FarmerProfile");
-  const farms = await Farm.find().lean();
-  const listings = await Produce.find().select("cropType farmId farmerId verificationStatus status").lean();
-  const agents = await Agent.find().lean();
-  const profiles = await FarmerProfile.find().select("userId fullName").lean();
-  res.json({ farms, listings, agents, profiles });
-});
-
 app.use("/api/farmer", farmerRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/produce", produceRouter);

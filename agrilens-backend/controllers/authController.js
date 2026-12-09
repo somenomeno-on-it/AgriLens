@@ -6,6 +6,7 @@ const FarmerProfile = require("../models/FarmerProfile");
 const Agent = require("../models/Agent");
 const Admin = require("../models/Admin");
 const Customer = require("../models/Customer");
+const { normalizeAgentRegions } = require("../middleware/regionScope");
 
 function getJwtSecret() {
   return process.env.JWT_SECRET || "change-this-jwt-secret";
@@ -41,37 +42,19 @@ async function createRoleProfile(role, userId, body, email) {
   }
 
   if (role === "agent") {
-    const assignedRegions = Array.isArray(body.assignedRegions)
-      ? body.assignedRegions
-          .map((region) => ({
-            district: String(region?.district || "").trim().toLowerCase(),
-            upazila: String(region?.upazila || "").trim().toLowerCase(),
-          }))
-          .filter((region) => region.district && region.upazila)
-      : [];
     await Agent.create({
       userId,
       fullName: name,
       email,
-      assignedRegions,
-    });
-    return { fullName: name, assignedRegions: assignedRegions.map((r) => r.upazila) };
-  }
-
-  if (role === "customer") {
-    await Customer.create({
-      userId,
-      name: name,
-      email,
-      phone: body.phone || "",
     });
     return { fullName: name };
   }
 
-  await Admin.create({
+  await Customer.create({
     userId,
-    fullName: name,
+    name,
     email,
+    phone: body.phone || "",
   });
   return { fullName: name };
 }
@@ -92,15 +75,13 @@ async function getRoleDetails(role, userId) {
     const agent = await Agent.findOne({ userId })
       .select("fullName isSuspended email assignedRegions")
       .lean();
+    const regions = normalizeAgentRegions(agent?.assignedRegions);
     return {
       fullName: agent?.fullName || "",
-      isSuspended: !!agent?.isSuspended,
+      isSuspended: !agent || !!agent.isSuspended,
       email: agent?.email || "",
-      assignedRegions: Array.isArray(agent?.assignedRegions)
-        ? agent.assignedRegions
-            .map((r) => String(r?.upazila || "").trim().toLowerCase())
-            .filter(Boolean)
-        : [],
+      assignedRegions: regions.map(({ upazila }) => upazila),
+      regions,
     };
   }
   if (role === "customer") {
@@ -138,9 +119,6 @@ async function signup(req, res) {
     }
     if (!["farmer", "agent", "customer"].includes(role)) {
       return res.status(400).json({ message: "Invalid role" });
-    }
-    if (role === "admin") {
-      return res.status(403).json({ message: "Admin accounts cannot be created via signup" });
     }
 
     const existing = await AuthUser.findOne({ email }).lean();
@@ -209,6 +187,7 @@ async function login(req, res) {
         email: roleDetails.email || authUser.email,
         fullName: roleDetails.fullName || "",
         assignedRegions: roleDetails.assignedRegions || [],
+        regions: roleDetails.regions || [],
       },
     });
   } catch (err) {
@@ -221,7 +200,8 @@ async function me(req, res) {
     user: {
       id: req.user.id,
       role: req.user.role,
-      assignedRegions: req.user.assignedRegions || [],
+      assignedRegions: req.user.assignedRegions,
+      regions: req.user.regions,
     },
   });
 }

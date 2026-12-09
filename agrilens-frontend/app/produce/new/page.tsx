@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getAuthHeaders } from "@/lib/auth";
+import { getAuthHeaders, getAuthToken } from "@/lib/auth";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:3001";
 
@@ -60,6 +60,7 @@ export default function AddProducePage() {
     setPhotoUploading(true);
     setPhotoError(null);
 
+    const token = getAuthToken();
     const formData = new FormData();
     Array.from(photoFiles).forEach((file) => {
       formData.append("photos", file);
@@ -67,11 +68,7 @@ export default function AddProducePage() {
 
     const res = await fetch(`${API_BASE}/api/produce/${listingId}/photos`, {
       method: "POST",
-      headers: (() => {
-        const headers = getAuthHeaders() as Record<string, string>;
-        const { ["Content-Type"]: _contentType, ...rest } = headers;
-        return rest;
-      })(),
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
       body: formData,
     });
 

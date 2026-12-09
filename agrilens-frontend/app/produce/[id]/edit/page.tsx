@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
-import { getAuthHeaders } from "@/lib/auth";
+import { getAuthHeaders, getAuthToken } from "@/lib/auth";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:3001";
 
@@ -18,6 +18,7 @@ export default function EditProducePage() {
 
   const [farms, setFarms] = useState<Farm[]>([]);
   const [loading, setLoading] = useState(true);
+  const [originalQuantity, setOriginalQuantity] = useState("");
 
   const [form, setForm] = useState({
     farmId: "",
@@ -72,6 +73,7 @@ export default function EditProducePage() {
             unit: listing.unit || "kg",
             pricePerUnit: String(listing.pricePerUnit ?? ""),
           });
+          setOriginalQuantity(String(listing.quantity ?? ""));
           setExistingPhotos(listing.photos || []);
         } else {
           alert("Failed to load listing");
@@ -96,16 +98,13 @@ export default function EditProducePage() {
     setPhotoUploading(true);
     setPhotoError(null);
 
+    const token = getAuthToken();
     const formData = new FormData();
     Array.from(photoFiles).forEach((file) => { formData.append("photos", file); });
 
     const res = await fetch(`${API_BASE}/api/produce/${listingId}/photos`, {
       method: "POST",
-      headers: (() => {
-        const headers = getAuthHeaders() as Record<string, string>;
-        const { ["Content-Type"]: _contentType, ...rest } = headers;
-        return rest;
-      })(),
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
       body: formData,
     });
 
@@ -150,10 +149,10 @@ export default function EditProducePage() {
         farmId: form.farmId || undefined,
         cropType: form.cropType,
         description: form.description,
-        expectedHarvestDate: form.expectedHarvestDate || undefined,
-        availabilityStart: form.availabilityStart || undefined,
-        availabilityEnd: form.availabilityEnd || undefined,
-        quantity: Number(form.quantity),
+        expectedHarvestDate: form.expectedHarvestDate || null,
+        availabilityStart: form.availabilityStart || null,
+        availabilityEnd: form.availabilityEnd || null,
+        quantity: form.quantity === originalQuantity ? undefined : Number(form.quantity),
         unit: form.unit,
         pricePerUnit: Number(form.pricePerUnit),
       }),

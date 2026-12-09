@@ -1,6 +1,17 @@
+const mongoose = require("mongoose");
 const Produce = require("../models/Produce");
+const Farm = require("../models/Farm");
+const FarmerProfile = require("../models/FarmerProfile");
 const ProduceHistory = require("../models/ProduceHistory");
+const { recordProduceSnapshot } = require("../services/produceHistoryService");
+const { inventoryDeduction } = require("../services/inventoryService");
 const { createNotification } = require("../services/notificationService");
+
+async function farmerOwnsFarm(farmerId, farmId) {
+  if (!mongoose.isObjectIdOrHexString(farmId)) return false;
+  const profile = await FarmerProfile.findOne({ userId: farmerId }).select("_id").lean();
+  return !!profile && !!(await Farm.exists({ _id: farmId, farmerProfile: profile._id }));
+}
 
 // Create a new produce listing
 // - status must start as 'pending'
@@ -19,18 +30,21 @@ async function createListing(req, res) {
       unit,
       pricePerUnit,
       photos,
-      grade,
     } = req.body;
 
     // Basic validation
-    if (!cropType) {
+    if (typeof cropType !== "string" || !cropType.trim()) {
       return res.status(400).json({ message: "cropType is required" });
     }
 
-    if (quantity == null || Number(quantity) <= 0) {
+    if (!Number.isFinite(Number(quantity)) || Number(quantity) <= 0) {
       return res
         .status(400)
         .json({ message: "quantity must be greater than 0" });
+    }
+
+    if (!(await farmerOwnsFarm(req.user.id, farmId))) {
+      return res.status(400).json({ message: "Select a farm from your profile" });
     }
 
     let parsedExpectedHarvestDate = null;
@@ -112,32 +126,9 @@ async function createListing(req, res) {
       pricePerUnit,
       status: "pending",
       photos,
-      grade,
     });
 
-    // Create an initial snapshot so history/analytics include the starting "pending" state.
-    try {
-      await ProduceHistory.create({
-        farmerId: req.user.id,
-        produceId: listing._id,
-        farmId: listing.farmId,
-        cropType: listing.cropType,
-        statusFrom: "pending",
-        statusTo: listing.status,
-        pricePerUnit: listing.pricePerUnit,
-        quantity: listing.quantity,
-        initialQuantity: listing.initialQuantity ?? listing.quantity,
-        soldQuantity: listing.soldQuantity ?? 0,
-        reservedQuantity: listing.reservedQuantity ?? 0,
-        unit: listing.unit,
-        expectedHarvestDate: listing.expectedHarvestDate,
-        availabilityStart: listing.availabilityStart,
-        availabilityEnd: listing.availabilityEnd,
-        description: listing.description,
-      });
-    } catch (historyErr) {
-      // Intentionally do not fail listing creation if history snapshot fails
-    }
+    await recordProduceSnapshot(listing, "pending");
 
     return res.status(201).json(listing);
   } catch (err) {
@@ -185,13 +176,25 @@ async function getListingById(req, res) {
 async function updateListing(req, res) {
   try {
     const { id } = req.params;
-    const updates = { ...req.body };
+    const editableFields = [
+      "farmId", "cropType", "description", "expectedHarvestDate", "availabilityStart",
+      "availabilityEnd", "quantity", "unit", "pricePerUnit", "photos", "status",
+    ];
+    const updates = Object.fromEntries(editableFields
+      .filter((field) => Object.hasOwn(req.body, field))
+      .map((field) => [field, req.body[field]]));
+    if (Object.hasOwn(updates, "status")) {
+      if (!["pending", "deleted"].includes(updates.status)) {
+        return res.status(400).json({ message: "Only an agent can approve or reject a listing" });
+      }
+      if (updates.status === "pending") {
+        updates.verificationStatus = "pending";
+      }
+    }
 
-    const shouldFetchExisting =
-      updates.status ||
-      Object.prototype.hasOwnProperty.call(updates, "expectedHarvestDate") ||
-      Object.prototype.hasOwnProperty.call(updates, "availabilityStart") ||
-      Object.prototype.hasOwnProperty.call(updates, "availabilityEnd");
+    const updatesDates = ["expectedHarvestDate", "availabilityStart", "availabilityEnd"]
+      .some((field) => Object.hasOwn(updates, field));
+    const shouldFetchExisting = updates.status || updatesDates || Object.hasOwn(updates, "farmId");
 
     let existing = null;
     let previousStatus = null;
@@ -200,7 +203,7 @@ async function updateListing(req, res) {
         _id: id,
         farmerId: req.user.id,
         isRemoved: { $ne: true },
-      }).select("status cropType expectedHarvestDate availabilityStart availabilityEnd");
+      }).select("status farmId expectedHarvestDate availabilityStart availabilityEnd");
 
       if (!existing) {
         return res.status(404).json({ message: "Listing not found" });
@@ -210,14 +213,19 @@ async function updateListing(req, res) {
     }
 
     // Validation if these fields are being updated
-    if (updates.cropType === "" || updates.cropType == null) {
+    if (Object.hasOwn(updates, "cropType") &&
+        (typeof updates.cropType !== "string" || !updates.cropType.trim())) {
       return res.status(400).json({ message: "cropType is required" });
     }
 
-    if (updates.quantity != null && Number(updates.quantity) <= 0) {
-      return res
-        .status(400)
-        .json({ message: "quantity must be greater than 0" });
+    if (Object.hasOwn(updates, "quantity") &&
+        (updates.quantity == null || !Number.isFinite(Number(updates.quantity)) || Number(updates.quantity) < 0)) {
+      return res.status(400).json({ message: "quantity must be zero or greater" });
+    }
+
+    if (Object.hasOwn(updates, "farmId") && String(existing.farmId) !== updates.farmId &&
+        !(await farmerOwnsFarm(req.user.id, updates.farmId))) {
+      return res.status(400).json({ message: "Select a farm from your profile" });
     }
 
     if (updates.expectedHarvestDate) {
@@ -228,7 +236,7 @@ async function updateListing(req, res) {
           .json({ message: "expectedHarvestDate is invalid" });
       }
       const now = new Date();
-      if (parsed <= now) {
+      if (parsed <= now && parsed.getTime() !== existing?.expectedHarvestDate?.getTime()) {
         return res
           .status(400)
           .json({ message: "expectedHarvestDate must be in the future" });
@@ -307,7 +315,7 @@ async function updateListing(req, res) {
     const listing = await Produce.findOneAndUpdate(
       { _id: id, farmerId: req.user.id, isRemoved: { $ne: true } },
       updates,
-      { new: true }
+      { new: true, runValidators: true }
     );
 
     if (!listing) {
@@ -326,29 +334,7 @@ async function updateListing(req, res) {
         // Intentionally do not fail the request if notification creation fails
       }
 
-      // Snapshot listing state on each status transition for later history/analytics.
-      try {
-        await ProduceHistory.create({
-          farmerId: req.user.id,
-          produceId: listing._id,
-          farmId: listing.farmId,
-          cropType: listing.cropType,
-          statusFrom: previousStatus,
-          statusTo: listing.status,
-          pricePerUnit: listing.pricePerUnit,
-          quantity: listing.quantity,
-          initialQuantity: listing.initialQuantity ?? listing.quantity,
-          soldQuantity: listing.soldQuantity ?? 0,
-          reservedQuantity: listing.reservedQuantity ?? 0,
-          unit: listing.unit,
-          expectedHarvestDate: listing.expectedHarvestDate,
-          availabilityStart: listing.availabilityStart,
-          availabilityEnd: listing.availabilityEnd,
-          description: listing.description,
-        });
-      } catch (historyErr) {
-        // Intentionally do not fail the request if history snapshot creation fails
-      }
+      await recordProduceSnapshot(listing, previousStatus);
     }
 
     return res.json(listing);
@@ -392,7 +378,7 @@ async function updateInventory(req, res) {
 
     const numericAmount = Number(amount);
 
-    if (!amount || Number.isNaN(numericAmount) || numericAmount <= 0) {
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
       return res
         .status(400)
         .json({ message: "amount must be a number greater than 0" });
@@ -404,44 +390,19 @@ async function updateInventory(req, res) {
         .json({ message: 'type must be either "sold" or "reserved"' });
     }
 
-    const listing = await Produce.findOne({
-      _id: listingId,
-      farmerId: req.user.id,
-      isRemoved: { $ne: true },
-    });
+    const ownedListing = { _id: listingId, farmerId: req.user.id, isRemoved: { $ne: true } };
+    const listing = await Produce.findOneAndUpdate(
+      { ...ownedListing, quantity: { $gte: numericAmount } },
+      [{ $set: inventoryDeduction(numericAmount, type === "sold" ? "soldQuantity" : "reservedQuantity") }],
+      { new: true }
+    ).lean();
 
     if (!listing) {
-      return res.status(404).json({ message: "Listing not found" });
+      if (!(await Produce.exists(ownedListing))) {
+        return res.status(404).json({ message: "Listing not found" });
+      }
+      return res.status(400).json({ message: "amount exceeds available quantity" });
     }
-
-    // Ensure initialQuantity is set for older documents
-    if (listing.initialQuantity == null) {
-      listing.initialQuantity = listing.quantity;
-    }
-
-    const available = listing.quantity;
-
-    if (numericAmount > available) {
-      return res
-        .status(400)
-        .json({ message: "amount exceeds available quantity" });
-    }
-
-    if (type === "sold") {
-      listing.soldQuantity = (listing.soldQuantity || 0) + numericAmount;
-    } else if (type === "reserved") {
-      listing.reservedQuantity = (listing.reservedQuantity || 0) + numericAmount;
-    }
-
-    listing.quantity = available - numericAmount;
-
-    if (listing.quantity < 0) {
-      return res
-        .status(400)
-        .json({ message: "amount exceeds available quantity" });
-    }
-
-    await listing.save();
 
     return res.json({
       _id: listing._id,
