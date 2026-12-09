@@ -6,6 +6,7 @@ const ProduceHistory = require("../models/ProduceHistory");
 const { recordProduceSnapshot } = require("../services/produceHistoryService");
 const { inventoryDeduction } = require("../services/inventoryService");
 const { createNotification } = require("../services/notificationService");
+const Order = require("../models/Order");
 
 async function farmerOwnsFarm(farmerId, farmId) {
   if (!mongoose.isObjectIdOrHexString(farmId)) return false;
@@ -348,7 +349,7 @@ async function deleteListing(req, res) {
   try {
     const { id } = req.params;
 
-    const listing = await Produce.findOneAndDelete({
+    const listing = await Produce.findOne({
       _id: id,
       farmerId: req.user.id,
     });
@@ -356,6 +357,18 @@ async function deleteListing(req, res) {
     if (!listing) {
       return res.status(404).json({ message: "Listing not found" });
     }
+
+    const openOrder = await Order.exists({
+      listingId: listing._id,
+      status: { $nin: ["delivered", "rejected"] },
+    });
+    if (openOrder) {
+      return res.status(409).json({
+        message: "This listing has open orders and cannot be deleted",
+      });
+    }
+
+    await listing.deleteOne();
 
     // Remove all history/analytics snapshots for this listing
     try {

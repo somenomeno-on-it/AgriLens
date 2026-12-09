@@ -5,6 +5,7 @@ const trackActivity = require("../middleware/trackActivity");
 const {
   getComplaintsInbox,
   getComplaintsSummary,
+  getComplaintById,
   respondToComplaint,
   updateComplaintStatus,
 } = require("../controllers/adminComplaintController");
@@ -18,6 +19,9 @@ router.get("/complaints/summary", getComplaintsSummary);
 
 // GET /api/admin/complaints?agentId=&status=&page=&limit=&sort=
 router.get("/complaints", getComplaintsInbox);
+
+// GET /api/admin/complaints/:id
+router.get("/complaints/:id", getComplaintById);
 
 // PATCH /api/admin/complaints/:id/respond
 router.patch("/complaints/:id/respond", respondToComplaint);

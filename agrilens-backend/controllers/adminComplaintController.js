@@ -82,6 +82,24 @@ async function getComplaintsSummary(req, res) {
   }
 }
 
+// GET /api/admin/complaints/:id
+async function getComplaintById(req, res) {
+  try {
+    const complaint = await Complaint.findById(req.params.id).lean();
+    if (!complaint) {
+      return res.status(404).json({ message: "Complaint not found" });
+    }
+
+    const agent = await Agent.findOne({ userId: complaint.agentId })
+      .select("userId fullName email")
+      .lean();
+
+    return res.json({ ...complaint, agent: agent || null });
+  } catch (err) {
+    return res.status(500).json({ message: "Failed to fetch complaint" });
+  }
+}
+
 // PATCH /api/admin/complaints/:id/respond  body: {adminResponse, status: resolved|dismissed}
 async function respondToComplaint(req, res) {
   try {
@@ -149,6 +167,7 @@ async function updateComplaintStatus(req, res) {
 module.exports = {
   getComplaintsInbox,
   getComplaintsSummary,
+  getComplaintById,
   respondToComplaint,
   updateComplaintStatus,
 };

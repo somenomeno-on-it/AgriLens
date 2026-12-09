@@ -2,6 +2,7 @@ const Agent = require("../models/Agent");
 const Farm = require("../models/Farm");
 const Listing = require("../models/Listing");
 const AuditLog = require("../models/AuditLog");
+const { assignedFarmFilter, normalizeAgentRegions } = require("../middleware/regionScope");
 
 function normalizeRegionBody(body) {
   const district = body?.district != null ? String(body.district).trim().toLowerCase() : "";
@@ -11,18 +12,10 @@ function normalizeRegionBody(body) {
 
 /** Same pending-count logic as agent queue (verificationController). */
 async function countPendingQueueForAgent(agentDoc) {
-  const regions = Array.isArray(agentDoc?.assignedRegions) ? agentDoc.assignedRegions : [];
+  const regions = normalizeAgentRegions(agentDoc?.assignedRegions);
   if (!regions.length) return 0;
 
-  const upazilas = regions
-    .map((r) => String(r?.upazila || "").trim().toLowerCase())
-    .filter(Boolean);
-  if (!upazilas.length) return 0;
-
-  const regexRegions = upazilas.map((u) => new RegExp(`^${u}$`, "i"));
-  const farms = await Farm.find({
-    "location.upazila": { $in: regexRegions },
-  })
+  const farms = await Farm.find(assignedFarmFilter(regions))
     .select("_id")
     .lean();
 

@@ -17,7 +17,7 @@ const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
  *   totalListings,
  *   totalApproved,
  *   totalRejected,
- *   overallApprovalRate,   // percentage 0–100, 2 decimal places. 0 if no listings.
+ *   overallApprovalRate,   // approved / (approved + rejected), 0–100. 0 if none decided.
  *   activeFarmers,         // active in last 24h
  *   activeAgents,          // active in last 24h
  * }
@@ -44,10 +44,10 @@ async function getAdminMetrics(req, res) {
         Customer.countDocuments({ lastSeen: { $gte: since24h } }),
       ]);
 
-      // Safe division — guard against zero
+      const decided = totalApproved + totalRejected;
       const overallApprovalRate =
-        totalListings > 0
-          ? Number(((totalApproved / totalListings) * 100).toFixed(2))
+        decided > 0
+          ? Number(((totalApproved / decided) * 100).toFixed(2))
           : 0;
 
       return {

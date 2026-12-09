@@ -48,33 +48,19 @@ export default function ComplaintDetailPage() {
     setLoading(true);
     setError("");
     try {
-      // Use inbox endpoint to find this complaint by id (keeps backend minimal).
-      const res = await fetch(`${API_BASE}/api/admin/complaints?page=1&limit=1&sort=newest`, {
+      const res = await fetch(`${API_BASE}/api/admin/complaints/${id}`, {
         headers: getAdminHeaders(),
         cache: "no-store",
       });
-      if (!res.ok) throw new Error("Failed to load complaints");
-      // Fetch direct by filtering in-memory isn't possible with paging, so instead call with status/agentId not known.
-      // We fall back to a dedicated fetch by id via the same endpoint using a large page size.
-    } catch {
-      // ignore; handled below with the real fetch
-    }
-
-    try {
-      const res = await fetch(`${API_BASE}/api/admin/complaints?page=1&limit=100&sort=newest`, {
-        headers: getAdminHeaders(),
-        cache: "no-store",
-      });
-      if (!res.ok) throw new Error("Failed to load complaint");
-      const json = await res.json();
-      const found = (json.data || []).find((c: Complaint) => c._id === id);
-      if (!found) {
-        setError("Complaint not found (try adjusting inbox filters).");
+      if (res.status === 404) {
+        setError("Complaint not found.");
         setComplaint(null);
-      } else {
-        setComplaint(found);
-        setResponse(found.adminResponse || "");
+        return;
       }
+      if (!res.ok) throw new Error("Failed to load complaint");
+      const found: Complaint = await res.json();
+      setComplaint(found);
+      setResponse(found.adminResponse || "");
     } catch {
       setError("Failed to load complaint.");
       setComplaint(null);

@@ -46,13 +46,24 @@ async function placeOrder(req, res) {
       return res.status(404).json({ message: "Listing not found" });
     }
 
-    if (Number(listing.quantity) <= 0) {
+    const [commitment] = await Order.aggregate([
+      {
+        $match: {
+          listingId: listing._id,
+          status: { $nin: ["delivered", "rejected"] },
+        },
+      },
+      { $group: { _id: null, total: { $sum: "$orderedQty" } } },
+    ]);
+    const available = Number(listing.quantity) - Number(commitment?.total || 0);
+
+    if (available <= 0) {
       return res.status(400).json({ message: "Listing is out of stock" });
     }
 
-    if (qty > Number(listing.quantity)) {
+    if (qty > available) {
       return res.status(400).json({
-        message: `orderedQty exceeds remaining quantity (${listing.quantity})`,
+        message: `orderedQty exceeds remaining quantity (${available})`,
       });
     }
 
