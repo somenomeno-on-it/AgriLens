@@ -26,6 +26,9 @@ async function verifyListing(req, res) {
     }
 
     const listing = req.listing;
+    if (listing.status !== "pending") {
+      return res.status(409).json({ message: "Only pending listings can be verified" });
+    }
     const previousStatus = listing.status;
     listing.status = action;
     listing.verificationStatus = action;

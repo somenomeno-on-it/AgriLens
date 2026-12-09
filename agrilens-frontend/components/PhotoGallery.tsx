@@ -5,6 +5,15 @@ import { useState } from "react";
 const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:3001";
 
+function photoSrc(photoPath: string) {
+  if (!photoPath) return "";
+  if (photoPath.startsWith("http://") || photoPath.startsWith("https://")) return photoPath;
+  const normalizedPath = photoPath.replace(/\\/g, "/");
+  const cleanPath = normalizedPath.startsWith("/") ? normalizedPath.slice(1) : normalizedPath;
+  const cleanBase = API_BASE.endsWith("/") ? API_BASE.slice(0, -1) : API_BASE;
+  return `${cleanBase}/${cleanPath}`;
+}
+
 type PhotoGalleryProps = {
   photos: string[];
 };
@@ -20,7 +29,7 @@ export function PhotoGallery({ photos }: PhotoGalleryProps) {
     <div className="mt-3">
       <div className="flex flex-wrap gap-2">
         {photos.map((relativePath) => {
-          const src = `${API_BASE}/${relativePath}`;
+          const src = photoSrc(relativePath);
           return (
             <button
               key={relativePath}
@@ -44,7 +53,7 @@ export function PhotoGallery({ photos }: PhotoGalleryProps) {
           onClick={() => setActive(null)}
         >
           <img
-            src={`${API_BASE}/${active}`}
+            src={photoSrc(active)}
             alt="Produce full size"
             className="max-h-[90vh] max-w-[90vw] object-contain"
           />

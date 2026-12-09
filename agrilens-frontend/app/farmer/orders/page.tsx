@@ -44,7 +44,10 @@ function FarmerOrdersInner() {
 
   const fetchOrders = useCallback(async () => {
     const userId = userIdRef.current;
-    if (!userId) return;
+    if (!userId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const params = new URLSearchParams({ page: String(page) });
@@ -114,9 +117,10 @@ function FarmerOrdersInner() {
           <label htmlFor="status-filter" style={{ fontSize: "0.85rem", fontWeight: 700, color: "#14532d" }}>Filter:</label>
           <select
             id="status-filter"
+            className="agri-select"
             value={statusFilter}
             onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
-            style={{ padding: "8px 14px", borderRadius: "8px", border: "1px solid #bbf7d0", fontSize: "0.85rem", fontWeight: 600, color: "#1c1917", outline: "none", background: "#fff", cursor: "pointer" }}
+            style={{ width: "auto", minWidth: "11rem" }}
           >
             {STATUS_FILTER_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>{opt.label}</option>

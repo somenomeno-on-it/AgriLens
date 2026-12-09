@@ -124,7 +124,7 @@ async function buildFarmerDetailResponse(farmer) {
       { $match: { farmerId: id } },
       { $group: { _id: "$status", count: { $sum: 1 } } },
     ]),
-    Complaint.find({ farmerUserId: id }).sort({ createdAt: -1 }).limit(50).lean(),
+    Complaint.find({ farmerId: id }).sort({ createdAt: -1 }).limit(50).lean(),
   ]);
   const breakdown = { pending: 0, approved: 0, rejected: 0, deleted: 0 };
   statusBreakdown.forEach((row) => {

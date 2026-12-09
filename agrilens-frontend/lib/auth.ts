@@ -47,11 +47,41 @@ export function getAuthUser() {
   return parseAuthUser(readStoredAuthUser());
 }
 
+export function workspacePath(role: AuthRole) {
+  if (role === "admin") return "/admin/dashboard";
+  if (role === "agent") return "/agent/dashboard";
+  if (role === "customer") return "/customer/profile";
+  return "/farmer";
+}
+
+const ROLE_PREFIXES: Record<AuthRole, string[]> = {
+  farmer: ["/farmer", "/produce"],
+  customer: ["/customer"],
+  agent: ["/agent"],
+  admin: ["/admin"],
+};
+
+const SHARED_PREFIXES = ["/notifications", "/marketplace", "/guest"];
+
+export function safeNextPath(role: string | null | undefined, nextPath: string | null) {
+  const known: AuthRole = role && role in ROLE_PREFIXES ? role as AuthRole : "farmer";
+  if (!nextPath?.startsWith("/") || /^\/[\/\\]/.test(nextPath)) return workspacePath(known);
+  const path = nextPath.split(/[?#]/)[0];
+  const allowed = [...ROLE_PREFIXES[known], ...SHARED_PREFIXES];
+  const ok = allowed.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+  return ok ? nextPath : workspacePath(known);
+}
+
+export function syncAuthCookie(token: string) {
+  if (typeof document === "undefined") return;
+  document.cookie = `${COOKIE_KEY}=${encodeURIComponent(token)}; Path=/; Max-Age=${7 * 24 * 60 * 60}; SameSite=Lax`;
+}
+
 export function saveAuthSession(token: string, user: AuthSessionUser) {
   if (typeof window === "undefined") return;
   window.localStorage.setItem(TOKEN_KEY, token);
   window.localStorage.setItem(USER_KEY, JSON.stringify(user));
-  document.cookie = `${COOKIE_KEY}=${encodeURIComponent(token)}; Path=/; Max-Age=${7 * 24 * 60 * 60}; SameSite=Lax`;
+  syncAuthCookie(token);
   window.dispatchEvent(new Event(SESSION_EVENT));
 }
 

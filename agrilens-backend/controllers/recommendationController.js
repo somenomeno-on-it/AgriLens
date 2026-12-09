@@ -1,3 +1,6 @@
+const mongoose = require("mongoose");
+const Farm = require("../models/Farm");
+const FarmerProfile = require("../models/FarmerProfile");
 const { getRecommendations } = require("../services/recommendationService");
 
 /**
@@ -15,7 +18,17 @@ async function getSeasonalRecommendations(req, res) {
       .json({ message: "farmId query parameter is required" });
   }
 
+  if (!mongoose.isObjectIdOrHexString(farmId)) {
+    return res.status(404).json({ message: "Farm not found" });
+  }
+
   try {
+    const profile = await FarmerProfile.findOne({ userId: req.user.id }).select("_id").lean();
+    const ownsFarm = profile && await Farm.exists({ _id: farmId, farmerProfile: profile._id });
+    if (!ownsFarm) {
+      return res.status(404).json({ message: "Farm not found" });
+    }
+
     const result = await getRecommendations(farmId);
     return res.json(result);
   } catch (err) {

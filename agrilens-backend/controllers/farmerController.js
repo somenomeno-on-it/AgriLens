@@ -1,5 +1,6 @@
 const FarmerProfile = require("../models/FarmerProfile");
 const Farm = require("../models/Farm");
+const Produce = require("../models/Produce");
 
 async function getProfile(req, res) {
   try {
@@ -128,8 +129,20 @@ async function deleteFarm(req, res) {
       return res.status(404).json({ message: "Profile not found" });
     }
 
+    const farm = await Farm.findOne({ _id: id, farmerProfile: profile._id }).select("_id");
+    if (!farm) {
+      return res.status(404).json({ message: "Farm not found" });
+    }
+
+    const hasListings = await Produce.exists({ farmId: farm._id, isRemoved: { $ne: true } });
+    if (hasListings) {
+      return res.status(409).json({
+        message: "Remove this farm's listings before deleting the farm",
+      });
+    }
+
     const deleted = await Farm.findOneAndDelete({
-      _id: id,
+      _id: farm._id,
       farmerProfile: profile._id,
     });
 

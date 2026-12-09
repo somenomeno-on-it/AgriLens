@@ -5,6 +5,7 @@ import "@fontsource/inter/latin-600.css";
 import "@fontsource/inter/latin-700.css";
 import "@fontsource/inter/latin-800.css";
 import "./globals.css";
+import { AuthCookieSync } from "@/components/AuthCookieSync";
 import { ConditionalHeader } from "@/components/ConditionalHeader";
 
 export const metadata: Metadata = {
@@ -21,6 +22,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="antialiased">
+        <AuthCookieSync />
         <ConditionalHeader />
         <main className="agri-content">{children}</main>
       </body>
