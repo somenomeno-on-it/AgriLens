@@ -80,6 +80,15 @@ export async function updateComplaint(
   return res.json();
 }
 
+export async function fetchComplaintEvidence(id: string, filename: string, signal: AbortSignal): Promise<Blob> {
+  const res = await fetch(`${API_BASE}/api/complaints/${encodeURIComponent(id)}/evidence/${encodeURIComponent(filename)}`, {
+    headers: getAuthHeaders(),
+    signal,
+  });
+  if (!res.ok) throw new Error("Failed to load evidence");
+  return res.blob();
+}
+
 export async function uploadComplaintEvidence(
   id: string,
   files: File[]

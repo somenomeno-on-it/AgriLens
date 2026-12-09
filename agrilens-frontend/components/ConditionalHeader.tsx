@@ -22,6 +22,7 @@ const customerLinks = [
   { label: "My Profile", href: "/customer/profile", icon: UserCircle2 },
   { label: "Marketplace", href: "/customer/marketplace", icon: ShoppingBag },
   { label: "My Orders", href: "/customer/orders", icon: Package },
+  { label: "Notifications", href: "/notifications", icon: Bell },
 ];
 
 export function ConditionalHeader() {
@@ -32,7 +33,7 @@ export function ConditionalHeader() {
   const onPortalRoute = ["/admin", "/agent"].some((prefix) =>
     pathname === prefix || pathname.startsWith(`${prefix}/`)
   );
-  if (pathname === "/login" || pathname === "/signup" || onPortalRoute) return null;
+  if (pathname === "/" || pathname === "/login" || pathname === "/signup" || onPortalRoute) return null;
 
   if (role === "farmer" || role === "customer") {
     const isFarmer = role === "farmer";
@@ -44,7 +45,7 @@ export function ConditionalHeader() {
           <Link className="agri-nav-brand" href={items[0].href}>
             <Sprout size={20} aria-hidden="true" /> AgriLens
           </Link>
-          {isFarmer && <NotificationBell />}
+          <NotificationBell />
         </div>
 
         <nav aria-label={isFarmer ? "Farmer navigation" : "Customer navigation"} className="agri-portal-nav">
@@ -81,7 +82,7 @@ export function ConditionalHeader() {
   return (
     <header className="agri-nav">
       <div className="agri-nav-inner">
-        <Link href="/guest/map" className="agri-nav-brand">
+        <Link href="/" className="agri-nav-brand">
           <Sprout size={20} aria-hidden="true" /> AgriLens
         </Link>
         <nav aria-label="Public navigation" className="agri-public-links">

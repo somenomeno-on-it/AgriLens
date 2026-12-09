@@ -1,0 +1,7 @@
+[build]
+  base = "agrilens-frontend"
+  command = "npm run build -- --webpack"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "24"

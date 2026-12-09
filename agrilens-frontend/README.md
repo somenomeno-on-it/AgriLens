@@ -1,36 +1,27 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AgriLens frontend
 
-## Getting Started
+Run `npm ci` and `npm run dev` in this directory. The frontend opens at
+`http://localhost:3000` and uses `http://localhost:3001` for the API by
+default. To use another API locally, copy `.env.example` to `.env.local`
+and set `NEXT_PUBLIC_API_BASE_URL`.
 
-First, run the development server:
+## Netlify deployment
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+1. Deploy the Express app in `../agrilens-backend` to a Node.js host with a
+   persistent directory for `agrilens-backend/uploads`. Configure
+   `NODE_ENV=production`, `MONGODB_URI`, and a private, randomly generated
+   `JWT_SECRET`. Verify that the API root is publicly reachable over HTTPS.
+2. Import this repository in Netlify. Its root `netlify.toml` sets the base
+   to `agrilens-frontend`, builds with Node 24 and webpack, and publishes
+   `.next`. Netlify applies its Next.js adapter at build time.
+3. In Netlify's environment variables, set `NEXT_PUBLIC_API_BASE_URL` to
+   the public HTTPS origin of the Express app, such as
+   `https://api.example.com`. Include the Builds scope and every deploy
+   context that needs the API. Redeploy after changing the value. Keep
+   `MONGODB_URI` and `JWT_SECRET` on the backend host.
+4. Use the `Dhrubo` branch for a branch deploy or deploy preview. Check
+   the home page, map, marketplace, and sign-in against the intended API
+   before enabling a production deploy.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-The app uses Inter, bundled with the frontend.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The frontend uses Inter. The overview photo is a generated illustration
+of a rice-growing landscape in Bangladesh.

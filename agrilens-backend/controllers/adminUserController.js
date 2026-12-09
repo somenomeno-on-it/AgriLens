@@ -482,7 +482,7 @@ async function deleteUser(req, res) {
   try {
     const { id } = req.params;
     const role = req.query.role ? String(req.query.role).toLowerCase() : null;
-    const { reason } = req.body;
+    const { reason } = req.body ?? {};
 
     if (!reason || !reason.trim()) {
       return res.status(400).json({ message: "Deletion reason is required" });

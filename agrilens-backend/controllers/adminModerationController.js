@@ -186,7 +186,7 @@ async function dismissFlag(req, res) {
 async function reinstateListing(req, res) {
     try {
       const { id } = req.params;
-      const { reason } = req.body;
+      const { reason } = req.body ?? {};
   
       const listing = await Produce.findById(id);
       if (!listing) {

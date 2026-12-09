@@ -1,68 +1,66 @@
 const path = require("path");
+const { unlink } = require("node:fs/promises");
+const { isObjectIdOrHexString } = require("mongoose");
 const Produce = require("../models/Produce");
 
+function ownedListingFilter(req) {
+  return { _id: req.params.id, farmerId: req.user.id, isRemoved: { $ne: true } };
+}
+
+async function requireOwnedListingForUpload(req, res, next) {
+  if (!isObjectIdOrHexString(req.params.id) || !(await Produce.exists(ownedListingFilter(req)))) {
+    return res.status(404).json({ message: "Listing not found" });
+  }
+  return next();
+}
+
+async function discardUploadedFiles(files) {
+  await Promise.allSettled(files.map((file) => unlink(file.path)));
+}
+
 async function uploadProducePhotos(req, res) {
+  const files = req.files || [];
+  if (!files.length) {
+    return res.status(400).json({ message: "No files were uploaded" });
+  }
+
   try {
-    const { id } = req.params;
-
-    if (!req.files || req.files.length === 0) {
-      return res.status(400).json({ message: "No files were uploaded" });
-    }
-
-    const listing = await Produce.findById(id);
-    if (!listing) {
-      return res.status(400).json({ message: "Listing not found" });
-    }
-
     const baseDir = path.join(__dirname, "..");
-    const photoPaths = req.files.map((file) => {
-      const relativePath = path
-        .relative(baseDir, file.path)
-        .replace(/\\/g, "/");
-      return relativePath;
-    });
-
-    const updatedListing = await Produce.findByIdAndUpdate(
-      id,
-      {
-        $push: {
-          photos: { $each: photoPaths },
-        },
-      },
+    const photoPaths = files.map((file) => path.relative(baseDir, file.path).split(path.sep).join("/"));
+    const listing = await Produce.findOneAndUpdate(
+      ownedListingFilter(req),
+      { $push: { photos: { $each: photoPaths } } },
       { new: true }
     );
-
-    return res.status(200).json(updatedListing);
+    if (!listing) {
+      await discardUploadedFiles(files);
+      return res.status(404).json({ message: "Listing not found" });
+    }
+    return res.json(listing);
   } catch (err) {
-    return res
-      .status(500)
-      .json({ message: "Failed to upload photos", error: err.message });
+    await discardUploadedFiles(files);
+    return res.status(500).json({ message: "Failed to upload photos" });
   }
 }
 
 async function removeProducePhoto(req, res) {
   try {
-    const { id } = req.params;
     const { photoUrl } = req.body;
 
-    if (!photoUrl) {
+    if (typeof photoUrl !== "string" || !photoUrl.trim()) {
       return res.status(400).json({ message: "photoUrl is required" });
     }
-
-    const listing = await Produce.findOne({ _id: id, farmerId: req.user.id, isRemoved: { $ne: true } });
-    if (!listing) {
-      return res.status(404).json({ message: "Listing not found or you don't have permission" });
+    if (!isObjectIdOrHexString(req.params.id)) {
+      return res.status(404).json({ message: "Listing not found" });
     }
 
-    const updatedListing = await Produce.findByIdAndUpdate(
-      id,
-      {
-        $pull: { photos: photoUrl },
-      },
-      { new: true }
+    const listing = await Produce.findOneAndUpdate(
+      ownedListingFilter(req), { $pull: { photos: photoUrl } }, { new: true }
     );
-
-    return res.status(200).json(updatedListing);
+    if (!listing) {
+      return res.status(404).json({ message: "Listing not found" });
+    }
+    return res.json(listing);
   } catch (err) {
     return res
       .status(500)
@@ -71,6 +69,7 @@ async function removeProducePhoto(req, res) {
 }
 
 module.exports = {
+  requireOwnedListingForUpload,
   uploadProducePhotos,
   removeProducePhoto,
 };

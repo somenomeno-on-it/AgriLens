@@ -6,6 +6,7 @@ const { requireAuth, requireFarmer } = require("../middleware/auth");
 const Agent = require("../models/Agent");
 const Listing = require("../models/Listing");
 const {
+  getComplaintEvidence,
   createComplaint,
   getMyComplaints,
   updateComplaint,
@@ -16,6 +17,13 @@ const router = express.Router();
 
 // ---- Evidence-specific multer config ----
 // Accepts images (JPEG/PNG) and PDFs, max 10 MB each, stored under uploads/evidence/
+const evidenceExtensions = new Map([
+  ["image/jpeg", ".jpg"],
+  ["image/png", ".png"],
+  ["image/webp", ".webp"],
+  ["application/pdf", ".pdf"],
+]);
+
 const evidenceStorage = multer.diskStorage({
   destination: (req, file, cb) => {
     const dest = path.join(__dirname, "..", "uploads", "evidence");
@@ -24,14 +32,13 @@ const evidenceStorage = multer.diskStorage({
   },
   filename: (req, file, cb) => {
     const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
-    const ext = path.extname(file.originalname) || "";
+    const ext = evidenceExtensions.get(file.mimetype);
     cb(null, "evidence-" + uniqueSuffix + ext);
   },
 });
 
 const evidenceFilter = (req, file, cb) => {
-  const allowed = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
-  if (allowed.includes(file.mimetype)) {
+  if (evidenceExtensions.has(file.mimetype)) {
     cb(null, true);
   } else {
     const err = new Error("Invalid file type (only JPG, PNG, WEBP, PDF allowed)");
@@ -91,6 +98,8 @@ router.get("/", requireAuth, requireFarmer, getMyComplaints);
 
 // PATCH /api/complaints/:id
 router.patch("/:id", requireAuth, requireFarmer, updateComplaint);
+
+router.get("/:id/evidence/:filename", requireAuth, getComplaintEvidence);
 
 // POST /api/complaints/:id/evidence  — max 3 files per request
 router.post(

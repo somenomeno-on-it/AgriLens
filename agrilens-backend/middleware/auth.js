@@ -1,10 +1,12 @@
 const jwt = require("jsonwebtoken");
 const Agent = require("../models/Agent");
+const AuthUser = require("../models/AuthUser");
+const Customer = require("../models/Customer");
+const FarmerProfile = require("../models/FarmerProfile");
+const { getJwtSecret } = require("../utils/jwtSecret");
 const { normalizeAgentRegions } = require("./regionScope");
 
-function getJwtSecret() {
-  return process.env.JWT_SECRET || "change-this-jwt-secret";
-}
+const roleProfiles = { farmer: FarmerProfile, agent: Agent, customer: Customer };
 
 function extractToken(req) {
   const authHeader = req.header("authorization") || req.header("Authorization");
@@ -33,14 +35,18 @@ async function requireAuth(req, res, next) {
     return res.status(401).json({ message: "Invalid token payload" });
   }
 
-  let regions = [];
-  if (role === "agent") {
-    const agent = await Agent.findOne({ userId }).select("assignedRegions isSuspended").lean();
-    if (!agent || agent.isSuspended) {
-      return res.status(403).json({ message: "Agent account is unavailable" });
-    }
-    regions = normalizeAgentRegions(agent.assignedRegions);
+  const Profile = roleProfiles[role];
+  const [account, profile] = await Promise.all([
+    AuthUser.exists({ userId, role }),
+    Profile?.findOne({ userId }).select("assignedRegions isSuspended").lean(),
+  ]);
+  if (!account) {
+    return res.status(401).json({ message: "Account is unavailable" });
   }
+  if (Profile && (!profile || profile.isSuspended)) {
+    return res.status(403).json({ message: "Account is unavailable or suspended" });
+  }
+  const regions = normalizeAgentRegions(profile?.assignedRegions);
 
   req.user = {
     id: userId,

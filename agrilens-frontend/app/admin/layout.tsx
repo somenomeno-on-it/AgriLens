@@ -13,6 +13,7 @@ import {
   BarChart3,
 } from "lucide-react";
 import LogoutButton from "@/components/LogoutButton";
+import { NotificationBell } from "@/components/NotificationBell";
 
 const navItems = [
   { label: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
@@ -77,6 +78,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 Admin
               </span>
+              <NotificationBell />
               <LogoutButton />
             </div>
           </header>

@@ -1,0 +1,302 @@
+.overview {
+  --ink: #173522;
+  --muted: #4e6252;
+  --paper: #f8f8ee;
+  --line: #dbe3d3;
+  --green: #225b39;
+  --accent: #def2a4;
+  --frame: 75rem;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.header { border-bottom: 1px solid var(--line); }
+
+.navbar, .hero, .sectionInner, .roles, .join, .footer {
+  width: min(var(--frame), calc(100% - 3rem));
+  margin-inline: auto;
+}
+
+.navbar {
+  min-height: 4.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.brand, .navigation, .footer nav, .actions {
+  display: flex;
+  align-items: center;
+}
+
+.brand {
+  gap: .65rem;
+  width: fit-content;
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 1.25rem;
+  letter-spacing: -.045em;
+}
+
+.brandMark, .roleIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: .75rem;
+}
+
+.brandMark {
+  width: 2.4rem;
+  height: 2.4rem;
+  color: var(--accent);
+  background: var(--green);
+}
+
+.navigation, .footer nav {
+  gap: clamp(.85rem, 2.6vw, 2.1rem);
+  color: var(--muted);
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.navigation a:hover, .footer a:hover { color: var(--green); text-decoration: underline; }
+
+.account {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.65rem;
+  padding: .5rem 1rem;
+  border: 1px solid #bacab3;
+  border-radius: .55rem;
+  font-size: .875rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.account:hover, .secondary:hover { background: #ebf1e3; }
+
+.hero {
+  display: grid;
+  align-items: center;
+  grid-template-columns: .95fr 1.05fr;
+  gap: clamp(2rem, 6vw, 5.5rem);
+  padding-block: clamp(2.75rem, 6vw, 5.5rem);
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  margin-bottom: 1.25rem;
+  color: var(--green);
+  font-size: .72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .13em;
+}
+
+.eyebrow span {
+  width: .55rem;
+  height: .55rem;
+  border-radius: 50%;
+  background: #58934f;
+}
+
+.hero h1, .sectionHeading h2, .join h2 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  letter-spacing: -.044em;
+}
+
+.hero h1 {
+  font-size: clamp(3.75rem, 6.5vw, 6.25rem);
+  line-height: .98;
+}
+
+.hero h1 em {
+  display: block;
+  color: var(--green);
+}
+
+.intro {
+  max-width: 34rem;
+  margin-block: 1.5rem 1.75rem;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.72;
+}
+
+.actions { gap: .7rem; flex-wrap: wrap; }
+
+.primary, .secondary, .joinLink {
+  display: inline-flex;
+  gap: .6rem;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.95rem;
+  border-radius: .55rem;
+  padding: .625rem .9rem;
+  font-size: .875rem;
+  font-weight: 700;
+}
+
+.primary { background: var(--green); color: #fff; }
+.primary:hover { background: var(--ink); }
+.secondary { border: 1px solid #bacab3; }
+
+.heroVisual {
+  position: relative;
+  margin: 0;
+  overflow: hidden;
+  isolation: isolate;
+  min-height: 23rem;
+  aspect-ratio: 1.23;
+  border-radius: 1.3rem 1.3rem 3.35rem 1.3rem;
+  background: #56774d;
+}
+
+.heroImage { object-fit: cover; object-position: 50% 48%; }
+
+.heroVisual::after {
+  position: absolute;
+  inset: 55% 0 0;
+  background: linear-gradient(transparent, #112819ad);
+  content: "";
+}
+
+.photoCaption {
+  position: absolute;
+  z-index: 1;
+  bottom: 1.4rem;
+  left: 1.4rem;
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  border: 1px solid #ffffff57;
+  border-radius: 99rem;
+  background: #142e22dd;
+  color: #fff;
+  padding: .55rem .75rem;
+  font-size: .72rem;
+  font-weight: 600;
+}
+
+.process {
+  padding-block: 3.7rem;
+  border-block: 1px solid var(--line);
+  background: #edf2e6;
+}
+
+.sectionHeading { max-width: 40rem; margin-bottom: 1.8rem; }
+
+.sectionHeading h2, .join h2 {
+  font-size: clamp(2.3rem, 4vw, 3.7rem);
+  line-height: 1.08;
+}
+
+.sectionHeading p, .steps p, .roleCard p, .join p {
+  color: var(--muted);
+  line-height: 1.65;
+}
+
+.sectionHeading p { margin-top: .55rem; }
+
+.steps, .roleGrid {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.steps {
+  grid-template-columns: repeat(3, 1fr);
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  border-top: 1px solid #b9cbb4;
+  padding-top: 1rem;
+}
+
+.stepNumber {
+  display: block;
+  color: var(--green);
+  margin-bottom: .75rem;
+  font-size: .75rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.steps h3, .roleCard h3 {
+  margin-bottom: .35rem;
+  font-size: 1.025rem;
+  font-weight: 800;
+  letter-spacing: -.02em;
+}
+
+.steps p, .roleCard p { font-size: .925rem; }
+.roles { padding-block: 4rem; }
+.roleGrid { grid-template-columns: repeat(4, 1fr); }
+
+.roleCard {
+  border: 1px solid var(--line);
+  border-radius: .85rem;
+  background: #fffef8;
+  padding: 1.2rem;
+}
+
+.roleIcon {
+  width: 2.6rem;
+  height: 2.6rem;
+  margin-bottom: .9rem;
+  background: #e8f0df;
+  color: var(--green);
+}
+
+.join {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  border-radius: 1.05rem;
+  background: #173925;
+  color: #fff;
+  padding: clamp(1.5rem, 4.5vw, 3.3rem);
+}
+
+.join p { color: #d5e4d1; margin-top: .55rem; }
+.joinLink { flex: none; background: var(--accent); color: var(--ink); }
+.joinLink:hover { background: #effdcc; }
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .8rem 1.5rem;
+  padding-block: 1.8rem;
+}
+
+@media (max-width: 960px) {
+  .roleGrid { grid-template-columns: repeat(2, 1fr); }
+  .hero { gap: 2rem; }
+}
+
+@media (max-width: 760px) {
+  .navbar, .hero, .sectionInner, .roles, .join, .footer {
+    width: min(var(--frame), calc(100% - 2rem));
+  }
+  .navbar { flex-wrap: wrap; padding-block: .85rem; }
+  .navigation { order: 3; width: 100%; flex-wrap: wrap; }
+  .hero { grid-template-columns: 1fr; }
+  .hero h1 { font-size: clamp(3.2rem, 10vw, 5rem); }
+  .heroVisual { min-height: 0; aspect-ratio: 1.35; }
+  .steps { grid-template-columns: 1fr; }
+  .process, .roles { padding-block: 2.65rem; }
+  .join { align-items: flex-start; flex-direction: column; }
+  .footer { flex-wrap: wrap; }
+}
+
+@media (max-width: 400px) {
+  .roleGrid { grid-template-columns: 1fr; }
+  .photoCaption { bottom: .9rem; left: .7rem; }
+}

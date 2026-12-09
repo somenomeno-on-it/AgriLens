@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { ComplaintEvidence } from "@/components/ComplaintEvidence";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { API_BASE, getAdminHeaders } from "@/lib/adminApi";
@@ -25,10 +26,6 @@ function formatDate(iso: string) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleString();
-}
-
-function isPdf(path: string) {
-  return path.toLowerCase().endsWith(".pdf");
 }
 
 export default function ComplaintDetailPage() {
@@ -195,21 +192,11 @@ export default function ComplaintDetailPage() {
             )}
             {evidence.length > 0 && (
               <div className="grid gap-3 sm:grid-cols-2">
-                {evidence.map((p) => {
-                  const url = `${API_BASE}/${p}`;
-                  return (
-                    <div key={p} className="rounded-md border p-3 space-y-2">
-                      <div className="text-xs text-muted-foreground break-all">{p}</div>
-                      {isPdf(p) ? (
-                        <a className="text-sm underline" href={url} target="_blank" rel="noreferrer">
-                          Open PDF
-                        </a>
-                      ) : (
-                        <img src={url} alt="Evidence" className="w-full h-44 object-cover rounded" />
-                      )}
-                    </div>
-                  );
-                })}
+                {evidence.map((file) => (
+                  <div key={file} className="rounded-md border p-3">
+                    <ComplaintEvidence complaintId={complaint._id} file={file} label="Open evidence" preview />
+                  </div>
+                ))}
               </div>
             )}
           </Card>

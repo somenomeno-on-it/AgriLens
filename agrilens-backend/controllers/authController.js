@@ -8,9 +8,7 @@ const Admin = require("../models/Admin");
 const Customer = require("../models/Customer");
 const { normalizeAgentRegions } = require("../middleware/regionScope");
 
-function getJwtSecret() {
-  return process.env.JWT_SECRET || "change-this-jwt-secret";
-}
+const { getJwtSecret } = require("../utils/jwtSecret");
 
 function signAuthToken(userId, role) {
   return jwt.sign({ sub: userId, role }, getJwtSecret(), { expiresIn: "7d" });
@@ -66,7 +64,7 @@ async function getRoleDetails(role, userId) {
       .lean();
     return {
       fullName: profile?.fullName || "",
-      isSuspended: !!profile?.isSuspended,
+      isSuspended: !profile || !!profile.isSuspended,
       email: profile?.email || "",
       assignedRegions: [],
     };
@@ -90,7 +88,7 @@ async function getRoleDetails(role, userId) {
       .lean();
     return {
       fullName: customer?.name || "",
-      isSuspended: !!customer?.isSuspended,
+      isSuspended: !customer || !!customer.isSuspended,
       email: customer?.email || "",
       assignedRegions: [],
     };
@@ -136,7 +134,13 @@ async function signup(req, res) {
       role,
     });
 
-    const roleProfile = await createRoleProfile(role, userId, req.body, email);
+    let roleProfile;
+    try {
+      roleProfile = await createRoleProfile(role, userId, req.body, email);
+    } catch (err) {
+      await AuthUser.deleteOne({ userId });
+      throw err;
+    }
     const token = signAuthToken(userId, role);
 
     return res.status(201).json({
@@ -150,6 +154,9 @@ async function signup(req, res) {
       },
     });
   } catch (err) {
+    if (err.code === 11000) {
+      return res.status(409).json({ message: "Email is already registered" });
+    }
     return res.status(500).json({ message: "Failed to create account" });
   }
 }

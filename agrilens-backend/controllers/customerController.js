@@ -34,12 +34,13 @@ async function updateCustomerProfile(req, res) {
     if (name !== undefined) customer.name = name;
     if (phone !== undefined) customer.phone = phone;
     if (address !== undefined) {
-      customer.address = {
-        division: address.division || customer.address.division || "",
-        district: address.district || customer.address.district || "",
-        upazila: address.upazila || customer.address.upazila || "",
-        details: address.details || customer.address.details || "",
-      };
+      if (!address || typeof address !== "object" || Array.isArray(address)) {
+        return res.status(400).json({ message: "address must be an object" });
+      }
+      const fields = ["division", "district", "upazila", "details"];
+      customer.address = Object.fromEntries(fields.map((field) => [
+        field, address[field] ?? customer.address?.[field] ?? "",
+      ]));
     }
 
     await customer.save();
