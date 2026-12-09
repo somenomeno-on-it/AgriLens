@@ -2,6 +2,7 @@ const express = require("express");
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
+const { getUploadsRoot } = require("../utils/uploadsDir");
 const { requireAuth, requireFarmer } = require("../middleware/auth");
 const Agent = require("../models/Agent");
 const Listing = require("../models/Listing");
@@ -26,7 +27,7 @@ const evidenceExtensions = new Map([
 
 const evidenceStorage = multer.diskStorage({
   destination: (req, file, cb) => {
-    const dest = path.join(__dirname, "..", "uploads", "evidence");
+    const dest = path.join(getUploadsRoot(), "evidence");
     fs.mkdirSync(dest, { recursive: true });
     cb(null, dest);
   },

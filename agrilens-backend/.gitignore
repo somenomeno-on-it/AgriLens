@@ -55,3 +55,6 @@ temp/
 
 # PM2
 .pm2/
+
+# Netlify
+.netlify/
