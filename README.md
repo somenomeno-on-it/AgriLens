@@ -6,6 +6,11 @@ The main goal of AgriLens is to **increase transparency and trust** in agricultu
 
 [SRS Document Link](https://docs.google.com/document/d/1fNGJRJD6vrpOMHT2-VAeqvZ3Kw0Ip0IhH9V8B-tNzVA/edit?fbclid=IwY2xjawQX-WRleHRuA2FlbQIxMQBzcnRjBmFwcF9pZAEwAAEeO8tnCyCtOJZFs9oqL9-CO-3GPWG101b8qiafLrJm_1MMLFEXHtflfC1CpLI_aem_OdrUg1zbrr74h3A1e0oK_w&tab=t.0)
 
+## Live Deployment
+
+- **Website (Frontend):** [https://agrilens7.netlify.app](https://agrilens7.netlify.app)
+- **API (Backend):** [https://agrilens-api.netlify.app](https://agrilens-api.netlify.app)
+
 # Team members:
 1. Shahriar Zaman Samin - 23241029
 2. Mansib Tasnim - 23201422
@@ -157,6 +162,15 @@ npm run dev  # or npm start / npm run build
 ```
 
 Then open the frontend URL in your browser (e.g. `http://localhost:3000`).
+
+### Deployment (Netlify)
+
+AgriLens is deployed as two Netlify projects:
+
+- **Frontend (`agrilens-frontend` → `agrilens7.netlify.app`):** Next.js deployed with `@netlify/plugin-nextjs` (configured in `agrilens-frontend/netlify.toml`).
+  - Required env var: `NEXT_PUBLIC_API_BASE_URL=https://agrilens-api.netlify.app`
+- **Backend (`agrilens-backend` → `agrilens-api.netlify.app`):** Express API running on Netlify Server (`agrilens-backend/netlify/server/index.js` and `agrilens-backend/netlify.toml`) connected to MongoDB Atlas.
+  - Required env vars: `MONGODB_URI`, `JWT_SECRET`, `NODE_ENV=production`
 
 ## Usage
 
