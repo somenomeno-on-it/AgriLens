@@ -6,7 +6,9 @@ const {
   updateListing,
   deleteListing,
 } = require("../controllers/produceController");
-const { uploadProducePhotos } = require("../controllers/uploadController");
+const {
+  requireOwnedListingForUpload, uploadProducePhotos, removeProducePhoto,
+} = require("../controllers/uploadController");
 const { upload } = require("../middleware/upload");
 const { requireAuth, requireFarmer } = require("../middleware/auth");
 
@@ -24,6 +26,7 @@ router.post(
   "/:id/photos",
   requireAuth,
   requireFarmer,
+  requireOwnedListingForUpload,
   upload.array("photos", 5),
   uploadProducePhotos
 );
@@ -33,7 +36,7 @@ router.delete(
   "/:id/photos",
   requireAuth,
   requireFarmer,
-  require("../controllers/uploadController").removeProducePhoto
+  removeProducePhoto
 );
 
 // GET /api/produce/:id - get a specific listing

@@ -1,4 +1,5 @@
 const path = require("path");
+const { isObjectIdOrHexString } = require("mongoose");
 const Complaint = require("../models/Complaint");
 const Agent = require("../models/Agent");
 const { createAdminNotifications } = require("../services/notificationService");
@@ -187,7 +188,34 @@ async function uploadEvidence(req, res) {
   }
 }
 
+async function getComplaintEvidence(req, res, next) {
+  const { id, filename } = req.params;
+  if (!isObjectIdOrHexString(id) || !/^[\w.-]+\.(jpg|jpeg|png|webp|pdf)$/i.test(filename)) {
+    return res.status(404).json({ message: "Evidence not found" });
+  }
+
+  const complaint = await Complaint.findById(id).select("farmerId evidenceUrls").lean();
+  const hasAccess = complaint && (req.user.role === "admin" ||
+    (req.user.role === "farmer" && complaint.farmerId === req.user.id));
+  if (!hasAccess || !complaint.evidenceUrls.includes(`uploads/evidence/${filename}`)) {
+    return res.status(404).json({ message: "Evidence not found" });
+  }
+
+  return res.sendFile(filename, {
+    root: path.join(__dirname, "..", "uploads", "evidence"),
+    cacheControl: false,
+    headers: { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" },
+  }, error => {
+    if (!error) return;
+    if (error.status === 404 && !res.headersSent) {
+      return res.status(404).json({ message: "Evidence not found" });
+    }
+    return next(error);
+  });
+}
+
 module.exports = {
+  getComplaintEvidence,
   createComplaint,
   getMyComplaints,
   updateComplaint,

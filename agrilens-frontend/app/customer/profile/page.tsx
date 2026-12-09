@@ -74,7 +74,11 @@ function CustomerProfileInner() {
             upazila: data.address?.upazila || "",
             details: data.address?.details || "",
           });
+        } else {
+          setError("Failed to load profile");
         }
+      } catch {
+        setError("Failed to load profile");
       } finally {
         setLoading(false);
       }

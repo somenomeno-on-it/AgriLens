@@ -5,6 +5,7 @@ const PROTECTED_PREFIXES = [
   "/farmer",  // also covers /farmer/complaints/*
   "/produce",
   "/notifications",
+  "/customer",
   "/admin",
   "/agent",
 ];

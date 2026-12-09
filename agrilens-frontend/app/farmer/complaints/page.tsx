@@ -1,5 +1,6 @@
 "use client";
 
+import { ComplaintEvidence } from "@/components/ComplaintEvidence";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -236,17 +237,8 @@ export default function MyComplaintsPage() {
 
               {c.evidenceUrls.length > 0 && !isEditing && (
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "12px" }}>
-                  {c.evidenceUrls.map((url, i) => (
-                    <a
-                      key={i}
-                      href={`${process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:3001"}/${url}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "0.75rem", color: "#15803d", background: "#f0fdf4", border: "1px solid #bbf7d0", padding: "4px 10px", borderRadius: "9999px", textDecoration: "none" }}
-                    >
-                      <svg width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
-                      Evidence {i + 1}
-                    </a>
+                  {c.evidenceUrls.map((file, i) => (
+                    <ComplaintEvidence key={file} complaintId={c._id} file={file} label={`Evidence ${i + 1}`} />
                   ))}
                 </div>
               )}

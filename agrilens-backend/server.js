@@ -3,6 +3,12 @@ const cors = require("cors");
 const mongoose = require("mongoose");
 const path = require("path");
 require("dotenv").config();
+const { getJwtSecret } = require("./utils/jwtSecret");
+
+getJwtSecret();
+if (process.env.NODE_ENV === "production" && !process.env.MONGODB_URI?.trim()) {
+  throw new Error("Production requires MONGODB_URI.");
+}
 
 const farmerRoutes = require("./routes/farmer");
 const produceRouter = require("./routes/produceRoutes");
@@ -29,7 +35,11 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+app.use("/uploads/produce", express.static(path.join(__dirname, "uploads", "produce"), {
+  setHeaders(res) {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+  },
+}));
 
 app.get("/", (req, res) => {
   res.send("API is running");

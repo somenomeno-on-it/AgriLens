@@ -4,18 +4,18 @@ const {
   markNotificationRead,
   markAllNotificationsRead,
 } = require("../controllers/notificationController");
-const { requireAuth, requireFarmer } = require("../middleware/auth");
+const { requireAuth } = require("../middleware/auth");
 
 const router = express.Router();
 
 // GET /api/notifications
-router.get("/", requireAuth, requireFarmer, getNotifications);
+router.get("/", requireAuth, getNotifications);
 
 // PATCH /api/notifications/read-all
-router.patch("/read-all", requireAuth, requireFarmer, markAllNotificationsRead);
+router.patch("/read-all", requireAuth, markAllNotificationsRead);
 
 // PATCH /api/notifications/:id/read
-router.patch("/:id/read", requireAuth, requireFarmer, markNotificationRead);
+router.patch("/:id/read", requireAuth, markNotificationRead);
 
 module.exports = router;
 
