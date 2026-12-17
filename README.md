@@ -89,6 +89,29 @@ AgriLens is a **web-based application** built on the **MERN stack**:
   - Frontend ↔ Backend via **RESTful JSON APIs**
   - Secured over **HTTPS**
 
+### Application flow
+
+AgriLens runs the [Next.js frontend](agrilens-frontend/) and [Express API](agrilens-backend/server.js) as separate Netlify projects. The API uses Mongoose to read and write MongoDB Atlas. The public map combines farm data from the API with OpenStreetMap tiles in Leaflet.
+
+```mermaid
+flowchart TD
+    Web["Next.js frontend"] -->|Map tiles| OSM["OpenStreetMap"]
+    Web -->|REST requests| API["Express API on Netlify"]
+    API -->|Public routes| Browse["Farm map and marketplace"]
+    API -->|Protected routes| Auth["JWT and role checks"]
+    Auth --> Farms["Farms and listing reviews"]
+    Auth --> Orders["Orders and inventory"]
+    Auth --> Admin["Moderation and complaints"]
+    Browse --> DB[("MongoDB Atlas")]
+    Farms --> DB
+    Orders --> DB
+    Admin --> DB
+```
+
+- **Listing review.** Farmers submit produce for review. The [region check](agrilens-backend/middleware/agentRegionGuard.js) lets agents review only farms in their assigned regions. Agents can approve or reject a pending listing, and the system notifies the farmer.
+- **Public access.** Guests can browse farms and produce without signing in. The [marketplace](agrilens-backend/controllers/marketplaceController.js) shows approved listings with stock remaining and excludes listings removed by moderators.
+- **Inventory.** When a customer [places an order](agrilens-backend/controllers/orderController.js), the API checks how much stock remains after accounting for open orders. It deducts stock from the listing when the order is marked delivered.
+
 ## Key Requirements (Summary)
 
 - **Functional**
